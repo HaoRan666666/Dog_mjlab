@@ -1,0 +1,158 @@
+{
+  "upstream": "https://github.com/unitreerobotics/unitree_rl_mjlab",
+  "commit": "1425b15f73bd4095f0df53709d7c389c3eb9e790",
+  "files": {
+    "src/__init__.py": {
+      "sha256": "cfa1a7f468fbedc17cbd25a2b52ab5b824cd5f5bcaaffcf8ddbf8c75837ee6f0",
+      "unchanged_from_upstream": true
+    },
+    "src/assets/__init__.py": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "unchanged_from_upstream": true
+    },
+    "src/assets/robots/__init__.py": {
+      "sha256": "82b51575ade5a11667ec75f271e4b144bba34292a34904374317470725518a07",
+      "unchanged_from_upstream": false
+    },
+    "src/assets/robots/unitree_go2/__init__.py": {
+      "sha256": "d52bb3e1a2f7acf191ee18c78b421c7a7e8da63379db8224e08900526b8653f5",
+      "unchanged_from_upstream": true
+    },
+    "src/assets/robots/unitree_go2/go2_constants.py": {
+      "sha256": "c1406f6e469b8b6bb24bb7f9b122612c74cec412a8b9b5d9cddf64e37fb19a0f",
+      "unchanged_from_upstream": true
+    },
+    "src/assets/robots/unitree_go2/xmls/assets/base_0.obj": {
+      "sha256": "8cdc53719002a5ee737d867904e534a6d6fa930b616bdcc1b3131e577d4e46c0",
+      "unchanged_from_upstream": true
+    },
+    "src/assets/robots/unitree_go2/xmls/assets/base_1.obj": {
+      "sha256": "39d2f4724ff64dd5a0640c308fd98902a2946660a8d033ec8dbf368fd5af0dd6",
+      "unchanged_from_upstream": true
+    },
+    "src/assets/robots/unitree_go2/xmls/assets/base_2.obj": {
+      "sha256": "29cae463f95d678e4ede863c36c9b19b0d356b8340412add10670d70bdcc3095",
+      "unchanged_from_upstream": true
+    },
+    "src/assets/robots/unitree_go2/xmls/assets/base_3.obj": {
+      "sha256": "f51ba43bf300e68957a0c1aa83eaf3e4926f4ac7e64a0d6c33ae5d21fcbcf5f6",
+      "unchanged_from_upstream": true
+    },
+    "src/assets/robots/unitree_go2/xmls/assets/base_4.obj": {
+      "sha256": "49ddec0129546e5dd2075d5beacf7f207baa2860aeff7626818e64d2efbf3821",
+      "unchanged_from_upstream": true
+    },
+    "src/assets/robots/unitree_go2/xmls/assets/calf_0.obj": {
+      "sha256": "4a818cd563c5b7e2a271504442d05fd777d38cbaa028d4a10ad29c9f87bb355e",
+      "unchanged_from_upstream": true
+    },
+    "src/assets/robots/unitree_go2/xmls/assets/calf_1.obj": {
+      "sha256": "51950c3a153ae3208592df86ea11c9d6756f8f645ebca5caf6910c61aeb03817",
+      "unchanged_from_upstream": true
+    },
+    "src/assets/robots/unitree_go2/xmls/assets/calf_mirror_0.obj": {
+      "sha256": "6dc0406207a1c08a5953fd5962aca1a270fd06593d30d100205e05c1b32d4af2",
+      "unchanged_from_upstream": true
+    },
+    "src/assets/robots/unitree_go2/xmls/assets/calf_mirror_1.obj": {
+      "sha256": "f84f5af90b914633165beb3a5493ee499169144c5797dcf04c6eb5842f74b31a",
+      "unchanged_from_upstream": true
+    },
+    "src/assets/robots/unitree_go2/xmls/assets/foot.obj": {
+      "sha256": "df9e78a7c0110d02557439010f2a5f11f0ec4fd907b32704145dbd6aa7affc0b",
+      "unchanged_from_upstream": true
+    },
+    "src/assets/robots/unitree_go2/xmls/assets/hip_0.obj": {
+      "sha256": "cc29932ab4d251ce3f72389ec4c1f757e44eee138b87e772b648c2bc76b506cd",
+      "unchanged_from_upstream": true
+    },
+    "src/assets/robots/unitree_go2/xmls/assets/hip_1.obj": {
+      "sha256": "3fd5bd9b2ef6abe622c0739d3c67eaa1679b19b47132951972c4892a779ea7cf",
+      "unchanged_from_upstream": true
+    },
+    "src/assets/robots/unitree_go2/xmls/assets/thigh_0.obj": {
+      "sha256": "bb3edfe6a7b04f4f4dff1ce7b05d426ddce941e276cc6372fb542055893c71ec",
+      "unchanged_from_upstream": true
+    },
+    "src/assets/robots/unitree_go2/xmls/assets/thigh_1.obj": {
+      "sha256": "3a631822f9f7d2114b1b79dcdff5abf95103630abb7d91d1f3b8b18117132ed2",
+      "unchanged_from_upstream": true
+    },
+    "src/assets/robots/unitree_go2/xmls/assets/thigh_mirror_0.obj": {
+      "sha256": "07abaedce761f1dd48647384ac14ba1959276bc78d5a2a62051e8f1c6093933b",
+      "unchanged_from_upstream": true
+    },
+    "src/assets/robots/unitree_go2/xmls/assets/thigh_mirror_1.obj": {
+      "sha256": "db984a3e983eabbc9b38183427cca9ab0bb3bdb049f9eab030e06edda36579d6",
+      "unchanged_from_upstream": true
+    },
+    "src/assets/robots/unitree_go2/xmls/go2.xml": {
+      "sha256": "077fc7f70ce2ddcfdab814aa0800efa2c974db6c98594b2f7663f779509fb912",
+      "unchanged_from_upstream": true
+    },
+    "src/assets/robots/unitree_go2/xmls/scene_go2.xml": {
+      "sha256": "97c7ece37cb37666f2767abb4449c3a8a6a2a0e90716d14940e09423f5d426ef",
+      "unchanged_from_upstream": true
+    },
+    "src/tasks/__init__.py": {
+      "sha256": "310ff3bbeed45f4792394e36ff98eb4b5b70e0657c2e5ef67dd363d510133d9b",
+      "unchanged_from_upstream": true
+    },
+    "src/tasks/velocity/__init__.py": {
+      "sha256": "479a0ae48d56e95521d9cfd6ccb3bbcebc2bf985355d96879ce3a50d20a142ea",
+      "unchanged_from_upstream": true
+    },
+    "src/tasks/velocity/config/__init__.py": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "unchanged_from_upstream": true
+    },
+    "src/tasks/velocity/config/go2/__init__.py": {
+      "sha256": "b9694f745b3135396301a621dd57c1d4dbd16fc7e24995cfa378a7a517467771",
+      "unchanged_from_upstream": true
+    },
+    "src/tasks/velocity/config/go2/env_cfgs.py": {
+      "sha256": "98defb863edccf071070074c31cb77790f83a40276e0589cf2982137c44cd293",
+      "unchanged_from_upstream": true
+    },
+    "src/tasks/velocity/config/go2/rl_cfg.py": {
+      "sha256": "8850b0544c50731a30d34995a887c79dca625411b3bf2f0317ab5eaf32f50bdc",
+      "unchanged_from_upstream": true
+    },
+    "src/tasks/velocity/mdp/__init__.py": {
+      "sha256": "231f35d88929e89ae17dbf403b6d049dd9f1f8bba21bfaf74a087bb9435e7dfe",
+      "unchanged_from_upstream": true
+    },
+    "src/tasks/velocity/mdp/curriculums.py": {
+      "sha256": "1577cd47b45d6812bee934c4edf89cfaec1b07e16e1acbc21de28049a8324f35",
+      "unchanged_from_upstream": true
+    },
+    "src/tasks/velocity/mdp/observations.py": {
+      "sha256": "1207e5bdd8b780fcfdf140ee4dc1d0aa787d4df40e0038ccb6f049748e7355df",
+      "unchanged_from_upstream": true
+    },
+    "src/tasks/velocity/mdp/rewards.py": {
+      "sha256": "5deb9a9ef2bffba30a29c757cf7cb833280e6d18d3e69f430dfa519680ff0034",
+      "unchanged_from_upstream": true
+    },
+    "src/tasks/velocity/mdp/terminations.py": {
+      "sha256": "24d0abf600372026327d32d10f133f9a7cba117de85604515d20eeb7884ba13d",
+      "unchanged_from_upstream": true
+    },
+    "src/tasks/velocity/mdp/velocity_command.py": {
+      "sha256": "f9f55d5507e318494a690cb7929d4e4ae92419cea76425fbab0873914b279482",
+      "unchanged_from_upstream": true
+    },
+    "src/tasks/velocity/rl/__init__.py": {
+      "sha256": "c0df1a85535f191511cf7ee3d45c6bf9236081e8a72903e0b52e0a017a07d6df",
+      "unchanged_from_upstream": true
+    },
+    "src/tasks/velocity/rl/runner.py": {
+      "sha256": "1a12eb152cb307b57e024814a3a3f9026458759bab6cf43a5cfcccc0b9a0e0cf",
+      "unchanged_from_upstream": true
+    },
+    "src/tasks/velocity/velocity_env_cfg.py": {
+      "sha256": "87a58574713e66c406ee5defd33240c30646092be495480249c84646799e8bc3",
+      "unchanged_from_upstream": true
+    }
+  }
+}
