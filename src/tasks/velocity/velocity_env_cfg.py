@@ -5,7 +5,7 @@ Robot-specific configurations call the factory and customize as needed.
 """
 
 import math
-from dataclasses import replace
+from copy import deepcopy
 
 from mjlab.envs import ManagerBasedRlEnvCfg
 from mjlab.envs import mdp as envs_mdp
@@ -47,7 +47,7 @@ def make_velocity_env_cfg() -> ManagerBasedRlEnvCfg:
     pattern=GridPatternCfg(size=(1.6, 1.0), resolution=0.1),
     max_distance=5.0,
     exclude_parent_body=True,
-    debug_vis=True,
+    debug_vis=False,
     viz=RayCastSensorCfg.VizCfg(show_normals=True),
   )
 
@@ -169,7 +169,7 @@ def make_velocity_env_cfg() -> ManagerBasedRlEnvCfg:
       rel_standing_envs=0.05,
       heading_command=True,
       heading_control_stiffness=0.5,
-      debug_vis=True,
+      debug_vis=False,
       ranges=UniformVelocityCommandCfg.Ranges(
         lin_vel_x=(-1.0, 2.0),
         lin_vel_y=(-1.0, 1.0),
@@ -394,7 +394,7 @@ def make_velocity_env_cfg() -> ManagerBasedRlEnvCfg:
     scene=SceneCfg(
       terrain=TerrainEntityCfg(
         terrain_type="generator",
-        terrain_generator=replace(ROUGH_TERRAINS_CFG),
+        terrain_generator=deepcopy(ROUGH_TERRAINS_CFG),
         max_init_terrain_level=5,
       ),
       sensors=(terrain_scan,),

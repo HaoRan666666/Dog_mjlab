@@ -1,10 +1,5 @@
-"""Unitree Go2 velocity environment configurations."""
+"""Shared Go2 robot bindings and evaluation settings for velocity tasks."""
 
-from typing import Literal
-
-from src.assets.robots import (
-  get_go2_robot_cfg,
-)
 from mjlab.envs import ManagerBasedRlEnvCfg
 from mjlab.envs import mdp as envs_mdp
 from mjlab.envs.mdp.actions import JointPositionActionCfg
@@ -12,19 +7,13 @@ from mjlab.managers import TerminationTermCfg
 from mjlab.managers.event_manager import EventTermCfg
 from mjlab.sensor import ContactMatch, ContactSensorCfg, RayCastSensorCfg
 from mjlab.tasks.velocity import mdp
-from mjlab.tasks.velocity.mdp import UniformVelocityCommandCfg
 
+from src.assets.robots import get_go2_robot_cfg
 from src.tasks.velocity.velocity_env_cfg import make_velocity_env_cfg
 
-from src.terrains import stairs_terrain_cfg
 
-TerrainType = Literal["rough", "obstacles"]
-
-
-def unitree_go2_rough_env_cfg(
-  play: bool = False,
-) -> ManagerBasedRlEnvCfg:
-  """Create Unitree Go2 rough terrain velocity configuration."""
+def make_go2_common_env_cfg() -> ManagerBasedRlEnvCfg:
+  """Create fresh Go2 defaults shared by independent velocity tasks."""
   cfg = make_velocity_env_cfg()
 
   cfg.sim.mujoco.ccd_iterations = 500
@@ -114,77 +103,26 @@ def unitree_go2_rough_env_cfg(
     params={"sensor_name": nonfoot_ground_cfg.name, "force_threshold": 10.0},
   )
 
-  # Apply play mode overrides.
-  if play:
-    # Effectively infinite episode length.
-    cfg.episode_length_s = int(1e9)
-
-    cfg.observations["actor"].enable_corruption = False
-    cfg.events.pop("push_robot", None)
-    cfg.curriculum = {}
-    cfg.events["randomize_terrain"] = EventTermCfg(
-      func=envs_mdp.randomize_terrain,
-      mode="reset",
-      params={},
-    )
-
-    if cfg.scene.terrain is not None:
-      if cfg.scene.terrain.terrain_generator is not None:
-        cfg.scene.terrain.terrain_generator.curriculum = False
-        cfg.scene.terrain.terrain_generator.num_cols = 5
-        cfg.scene.terrain.terrain_generator.num_rows = 5
-        cfg.scene.terrain.terrain_generator.border_width = 10.0
-
   return cfg
 
 
-def unitree_go2_stairs_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
-  """Rough task with only pyramid stairs, inverted stairs, and flat terrain."""
-  cfg = unitree_go2_rough_env_cfg(play=play)
-  assert cfg.scene.terrain is not None
-  previous = cfg.scene.terrain.terrain_generator
-  assert previous is not None
-  terrain = stairs_terrain_cfg()
-  terrain.curriculum = previous.curriculum
-  terrain.num_rows = previous.num_rows
-  terrain.num_cols = previous.num_cols
-  terrain.border_width = previous.border_width
-  cfg.scene.terrain.terrain_generator = terrain
-  # Stair layouts can exceed Rough's fixed 35-contact initialization limit.
-  # Let MuJoCo Warp size the contact buffer from the compiled model/data.
-  cfg.sim.nconmax = None
-  return cfg
+def apply_go2_play_cfg(cfg: ManagerBasedRlEnvCfg) -> None:
+  """Apply shared evaluation settings to a task configuration."""
+  # Effectively infinite episode length.
+  cfg.episode_length_s = int(1e9)
 
-
-def unitree_go2_flat_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
-  """Create Unitree Go2 flat terrain velocity configuration."""
-  cfg = unitree_go2_rough_env_cfg(play=play)
-
-  cfg.sim.njmax = 300
-  cfg.sim.mujoco.ccd_iterations = 50
-  cfg.sim.contact_sensor_maxmatch = 64
-  cfg.sim.nconmax = None
-
-  # Switch to flat terrain.
-  assert cfg.scene.terrain is not None
-  cfg.scene.terrain.terrain_type = "plane"
-  cfg.scene.terrain.terrain_generator = None
-
-  # Remove raycast sensor and height scan (no terrain to scan).
-  cfg.scene.sensors = tuple(
-    s for s in (cfg.scene.sensors or ()) if s.name != "terrain_scan"
+  cfg.observations["actor"].enable_corruption = False
+  cfg.events.pop("push_robot", None)
+  cfg.curriculum = {}
+  cfg.events["randomize_terrain"] = EventTermCfg(
+    func=envs_mdp.randomize_terrain,
+    mode="reset",
+    params={},
   )
-  del cfg.observations["actor"].terms["height_scan"]
-  del cfg.observations["critic"].terms["height_scan"]
 
-  # Disable terrain curriculum (not present in play mode since rough clears all).
-  cfg.curriculum.pop("terrain_levels", None)
-
-  if play:
-    twist_cmd = cfg.commands["twist"]
-    assert isinstance(twist_cmd, UniformVelocityCommandCfg)
-    twist_cmd.ranges.lin_vel_x = (-0.5, 1.0)
-    twist_cmd.ranges.lin_vel_y = (-0.5, 0.5)
-    twist_cmd.ranges.ang_vel_z = (-0.5, 0.5)
-
-  return cfg
+  if cfg.scene.terrain is not None:
+    if cfg.scene.terrain.terrain_generator is not None:
+      cfg.scene.terrain.terrain_generator.curriculum = False
+      cfg.scene.terrain.terrain_generator.num_cols = 5
+      cfg.scene.terrain.terrain_generator.num_rows = 5
+      cfg.scene.terrain.terrain_generator.border_width = 10.0

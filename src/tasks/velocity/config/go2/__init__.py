@@ -1,11 +1,9 @@
 from mjlab.tasks.registry import register_mjlab_task
 from src.tasks.velocity.rl import VelocityOnPolicyRunner
 
-from .env_cfgs import (
-  unitree_go2_flat_env_cfg,
-  unitree_go2_rough_env_cfg,
-  unitree_go2_stairs_env_cfg,
-)
+from .flat import unitree_go2_flat_env_cfg
+from .rough import unitree_go2_rough_env_cfg
+from .stairs import unitree_go2_stairs_env_cfg
 from .rl_cfg import unitree_go2_ppo_runner_cfg
 
 register_mjlab_task(

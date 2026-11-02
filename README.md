@@ -17,7 +17,7 @@ uv run python scripts/list_envs.py
 
 - `Unitree-Go2-Flat`：平地速度跟踪。
 - `Unitree-Go2-Rough`：崎岖地形速度跟踪。
-- `Unitree-Go2-Stairs`：仅上台阶 70%、下台阶 20%、平地 10%；台阶高度 0.01～0.2 m，训练共 10 个等级（0～9），每级在对应高度区间内随机采样。台阶宽度等其余尺寸沿用 Rough。
+- `Unitree-Go2-Stairs`：下台阶 15%（正金字塔）、上台阶 65%（倒金字塔）、平地 20%；台阶高度 0.01～0.2 m，平台宽度 1.5 m，训练共 20 个等级（0～19）并从 0 级开始。Actor 不接收高度扫描，Actor 和 Critic 均使用 3 帧历史观测；除超时外只有 `base_link` 接触地形才终止回合，默认使用 1024 个训练环境。训练 episode 为 8 秒，每个 episode 内速度方向保持不变。
 - 默认使用 TensorBoard，可加 `--agent.logger wandb` 切换日志后端。
 
 ```bash
@@ -40,7 +40,7 @@ uv run tensorboard --logdir logs/rsl_rl
 
 TensorBoard 的 `--logdir logs/rsl_rl` 可同时查看所有任务；仅查看 Rough 时使用 `--logdir logs/rsl_rl/go2_rough`。已有日志保持原位置，正在运行的训练仍写入启动时的目录。
 
-Stairs 使用上游正金字塔台阶、倒金字塔台阶和平地；比例表示地形类型分配，不保证机器人始终朝上或朝下行走。训练的 20 列分别分配为 14/4/2 列，播放模式按该比例随机采样，实际数量可能浮动。
+Stairs 使用上游正金字塔台阶、倒金字塔台阶和平地。机器人从地形中心向外运动时，正金字塔对应下台阶，倒金字塔对应上台阶；训练的 20 列按 15%/65%/20% 分配。实际运动方向仍由速度指令和机器人朝向决定。
 
 断点续训示例（替换运行目录和 checkpoint 文件名）：
 
@@ -88,9 +88,11 @@ uv run python scripts/visualize_terrain.py
 
 ## 7. 配置位置
 
-- 训练与环境配置：`src/tasks/velocity/config/go2/`。
+- 任务配置：`src/tasks/velocity/config/go2/flat.py`、`rough.py`、`stairs.py`；分别维护各任务的观测、奖励权重、终止条件及训练/播放设置。
+- Go2 公共配置：`src/tasks/velocity/config/go2/common.py`，绑定机器人、传感器和默认奖励参数；三个任务独立创建配置，不互相继承。
+- 通用速度任务默认配置：`src/tasks/velocity/velocity_env_cfg.py`；奖励计算函数：`src/tasks/velocity/mdp/rewards.py`。共用 PPO 参数位于 `config/go2/rl_cfg.py`。
 - 机器人模型：`src/assets/robots/unitree_go2/`。
-- 通用地形预设：`src/terrains/config.py`，可供不同机器人和任务复用；机器人环境配置负责选择地形及设置训练/播放参数。
+- 通用地形：`src/terrains/stairs.py`、`platform.py`，每种地形一个文件；机器人环境配置负责选择地形及设置训练/播放参数。
 - 更多命令参数：使用 `--help` 查看。
 
 ## 参考
