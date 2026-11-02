@@ -11,6 +11,7 @@ import tyro
 
 from mjlab.envs import ManagerBasedRlEnv
 from mjlab.rl import MjlabOnPolicyRunner, RslRlVecEnvWrapper
+from mjlab.rl.exporter_utils import attach_metadata_to_onnx, get_base_metadata
 from mjlab.tasks.registry import list_tasks, load_env_cfg, load_rl_cfg, load_runner_cls
 from mjlab.utils.torch import configure_torch_backends
 from mjlab.utils.wrappers import VideoRecorder
@@ -21,6 +22,8 @@ from mjlab.viewer import NativeMujocoViewer, ViserPlayViewer
 class PlayConfig:
   agent: Literal["zero", "random", "trained"] = "trained"
   checkpoint_file: str | None = None
+  export: bool = True
+  """Export the loaded policy as ONNX and TorchScript before playback."""
   num_envs: int | None = None
   device: str | None = None
   video: bool = False
@@ -113,6 +116,14 @@ def run_play(task_id: str, cfg: PlayConfig):
       str(resume_path), load_cfg={"actor": True}, strict=True, map_location=device
     )
     policy = runner.get_inference_policy(device=device)
+    if cfg.export:
+      assert log_dir is not None
+      export_dir = log_dir / "exported"
+      runner.export_policy_to_jit(str(export_dir), filename="policy.pt")
+      runner.export_policy_to_onnx(str(export_dir), filename="policy.onnx")
+      metadata = get_base_metadata(env.unwrapped, log_dir.name)
+      attach_metadata_to_onnx(str(export_dir / "policy.onnx"), metadata)
+      print(f"[INFO]: Exported TorchScript and ONNX policies to: {export_dir}")
 
   # Handle "auto" viewer selection.
   if cfg.viewer == "auto":

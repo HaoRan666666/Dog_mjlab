@@ -20,17 +20,17 @@ Go2 constants → go2.xml + OBJ 网格；同时保留 scene_go2.xml 和 constant
 | unitree_a2/as2/g1/h1_2/h2/r1 模型与对应 velocity 配置 | 其他机器人专属；同步清理 robots 导出 |
 | src/tasks/tracking/、src/assets/motions/ | 仅 G1 与 G1-23Dof 使用；入口 motion 分支一并删除 |
 | scripts/csv_to_npz.py | G1 motion 转换，无 Go2 引用 |
-| scripts/visualize_terrain.py | 独立示例仅支持 Go1/G1/Yam，未被 Go2 调用；训练所需地形及 Viewer 保留 |
 | doc/、旧 README、setup.py | 删除无关文档，重写说明；用单一 pyproject.toml 替换打包配置 |
 
 ## 代码与依赖变更
+
+- 已恢复 `scripts/visualize_terrain.py` 独立地形可视化工具，保留上游功能并增加本项目 Go2 展示选项。
 
 - `src/assets/robots/__init__.py` 只导出 Go2；其余保留的 src 文件与上游逐字节相同，SHA-256 见 source-manifest.json。
 - Train/Play 保持原始环境构建、GPU 选择、多 GPU、PPO、视频和 checkpoint 流程，仅删除已移除的 motion 分支。
 - Play 原实现引用未定义的 `cfg.wandb_run_path`、`cfg.registry_name`。删除无用远程分支，缺少本地 checkpoint 时返回明确 ValueError。
 - Train/Play 顶层开启 help；列表和 CLI 筛选 `Unitree-`，避免把依赖 MJLab 附带任务混入项目菜单。
-- 原始 VelocityOnPolicyRunner 连同保存时 ONNX 导出完整保留，wandb/onnxscript 并非纯部署依赖。
-- 新增 `scripts/check_envs.py`，枚举所有本地任务，检查 train/play 配置及模型，可选创建环境并执行一步；不更改正式训练配置。
+- VelocityOnPolicyRunner 使用父类 checkpoint 保存逻辑，不再在训练保存时导出 ONNX。`play.py` 加载已训练策略后默认导出 ONNX（含环境元数据）和 TorchScript 至运行目录的 `exported/`；可用 `--no-export` 跳过。
 - setuptools 发现全部 `src.*`，显式打包 XML/OBJ；原始 setup.py 只列 `src` 的问题已修正。
 - Python 使用上游安装文档建议的 3.11。核心依赖保留 `mjlab==1.2.0`、`mujoco-warp==3.5.0`。
 - MJLab 1.2.0 官方元数据要求 `torch>=2.7.0`、`warp-lang>=1.12.0`、`mujoco>=3.5.0`、`rsl-rl-lib==5.0.1`。

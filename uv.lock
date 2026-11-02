@@ -1875,7 +1875,7 @@ wheels = [
 ]
 
 [[package]]
-name = "unitree-rl-mjlab"
+name = "dog-mjlab"
 version = "0.0.1"
 source = { editable = "." }
 dependencies = [
