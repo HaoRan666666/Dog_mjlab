@@ -16,6 +16,8 @@ from mjlab.tasks.velocity.mdp import UniformVelocityCommandCfg
 
 from src.tasks.velocity.velocity_env_cfg import make_velocity_env_cfg
 
+from src.terrains import stairs_terrain_cfg
+
 TerrainType = Literal["rough", "obstacles"]
 
 
@@ -133,6 +135,24 @@ def unitree_go2_rough_env_cfg(
         cfg.scene.terrain.terrain_generator.num_rows = 5
         cfg.scene.terrain.terrain_generator.border_width = 10.0
 
+  return cfg
+
+
+def unitree_go2_stairs_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
+  """Rough task with only pyramid stairs, inverted stairs, and flat terrain."""
+  cfg = unitree_go2_rough_env_cfg(play=play)
+  assert cfg.scene.terrain is not None
+  previous = cfg.scene.terrain.terrain_generator
+  assert previous is not None
+  terrain = stairs_terrain_cfg()
+  terrain.curriculum = previous.curriculum
+  terrain.num_rows = previous.num_rows
+  terrain.num_cols = previous.num_cols
+  terrain.border_width = previous.border_width
+  cfg.scene.terrain.terrain_generator = terrain
+  # Stair layouts can exceed Rough's fixed 35-contact initialization limit.
+  # Let MuJoCo Warp size the contact buffer from the compiled model/data.
+  cfg.sim.nconmax = None
   return cfg
 
 

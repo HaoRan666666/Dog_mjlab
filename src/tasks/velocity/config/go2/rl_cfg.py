@@ -7,7 +7,7 @@ from mjlab.rl import (
 )
 
 
-def unitree_go2_ppo_runner_cfg() -> RslRlOnPolicyRunnerCfg:
+def unitree_go2_ppo_runner_cfg(experiment_name: str) -> RslRlOnPolicyRunnerCfg:
   """Create RL runner configuration for Unitree Go2 velocity task."""
   return RslRlOnPolicyRunnerCfg(
     actor=RslRlModelCfg(
@@ -39,7 +39,7 @@ def unitree_go2_ppo_runner_cfg() -> RslRlOnPolicyRunnerCfg:
       desired_kl=0.01,
       max_grad_norm=1.0,
     ),
-    experiment_name="go2_velocity",
+    experiment_name=experiment_name,
     logger="tensorboard",
     save_interval=500,
     num_steps_per_env=24,
