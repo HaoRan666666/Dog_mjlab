@@ -1,6 +1,6 @@
 # Dog-mjlab · 训练框架
 
-使用 MJLab + MuJoCo Warp + RSL-RL PPO，支持四足机器人平地和崎岖地形速度跟踪。
+使用 MJLab + MuJoCo Warp + RSL-RL PPO，支持 Unitree Go2 在平地、崎岖地形和楼梯上的速度跟踪训练。
 
 
 ## 1. 安装环境
@@ -17,11 +17,11 @@ uv run python scripts/list_envs.py
 
 - `Unitree-Go2-Flat`：平地速度跟踪。
 - `Unitree-Go2-Rough`：崎岖地形速度跟踪。
-- `Unitree-Go2-Stairs`：下台阶 15%（正金字塔）、上台阶 65%（倒金字塔）、平地 20%；台阶高度 0.01～0.2 m，平台宽度 1.5 m，训练共 20 个等级（0～19）并从 0 级开始。Actor 不接收高度扫描，Actor 和 Critic 均使用 3 帧历史观测；除超时外只有 `base_link` 接触地形才终止回合，默认使用 1024 个训练环境。训练 episode 为 8 秒，每个 episode 内速度方向保持不变。
+- `Unitree-Go2-Stairs`：正金字塔楼梯 15%、倒金字塔楼梯 65%、平地 20%；台阶高度 0.01～0.2 m，平台宽度 1.5 m，训练共 20 个等级（0～19）并从 0 级开始。Actor 不接收高度扫描，Critic 保留高度扫描，双方均使用 3 帧历史观测；除超时外只有 `base_link` 接触地形才终止回合，默认使用 1024 个训练环境。训练 episode 为 8 秒，指令重采样间隔为 8 秒；航向控制仍可能逐步更新目标角速度。
 - 默认使用 TensorBoard，可加 `--agent.logger wandb` 切换日志后端。
 
 ```bash
-# 平地 / 崎岖地形
+# 平地 / 崎岖地形 / 楼梯
 uv run python scripts/train.py Unitree-Go2-Flat --agent.run-name flat
 uv run python scripts/train.py Unitree-Go2-Rough --agent.run-name rough
 uv run python scripts/train.py Unitree-Go2-Stairs --agent.run-name stairs
@@ -29,6 +29,29 @@ uv run python scripts/train.py Unitree-Go2-Stairs --agent.run-name stairs
 # 查看训练日志
 uv run tensorboard --logdir logs/rsl_rl
 ```
+
+显存不足时，可在训练命令后添加 `--env.scene.num-envs 256`，再按显存情况调整。楼梯任务使用自动接触缓冲容量（`nconmax=None`），地形规模、并行环境数和视频渲染都会影响显存占用。
+
+### 训练录屏与状态查看
+
+```bash
+uv run python scripts/train.py Unitree-Go2-Stairs \
+  --agent.run-name stairs --video \
+  --video-length 200 --video-interval 2000
+```
+
+- 训练视频保存至 `<run>/videos/train/`。长度和间隔以环境控制步计；当前 Go2 控制周期为 0.02 秒，200 步约为 4 秒。
+- 默认录制环境 0，并绘制最多 2 个邻近环境作为背景，不是全部训练环境的全景。
+- TensorBoard 显示聚合训练指标；`play.py` 运行 checkpoint 对应的独立评估环境。
+- 当前 `train.py` 尚未接入实时 Viewer，不能通过 `--viewer viser` 查看正在训练的全部环境。
+
+Go2 默认相机跟踪 `base_link`，距离 1.5 m、俯仰角 -10°、方位角 90°。楼梯遮挡视线时，可在训练命令后添加以下参数尝试更高的俯视视角；它们不会修改已有视频：
+
+```bash
+--env.viewer.distance 3.0 --env.viewer.elevation -45.0 --env.viewer.max-extra-envs 0
+```
+
+具体运行使用的相机参数以 `<run>/params/env.yaml` 为准。视频中看不到机器人时，还需检查实际跟踪位置和渲染状态，不能仅凭画面认定机器人未生成。
 
 ## 3. 模型保存与续训
 
@@ -65,7 +88,13 @@ uv run python scripts/play.py Unitree-Go2-Flat \
 uv run python scripts/play.py Unitree-Go2-Rough \
   --checkpoint-file 'logs/rsl_rl/go2_rough/<rough_run>/model_4999.pt' \
   --num-envs 1 --viewer viser
+
+uv run python scripts/play.py Unitree-Go2-Stairs \
+  --checkpoint-file 'logs/rsl_rl/go2_stairs/<stairs_run>/model_500.pt' \
+  --num-envs 16 --viewer viser --no-export
 ```
+
+Viser 可显示多个评估环境，并选择单个环境查看；这些环境与训练进程中的环境相互独立。播放录屏可添加 `--video --video-length 200`，输出至 `<run>/videos/play/`。`--no-terminations` 可禁用评估时的回合终止条件。
 
 ## 5. 模型导出
 
@@ -88,11 +117,28 @@ uv run python scripts/visualize_terrain.py
 
 ## 7. 配置位置
 
+```text
+src/tasks/velocity/config/go2/
+├── __init__.py   # 任务注册
+├── common.py     # Go2 公共配置和播放设置
+├── flat.py       # 平地任务
+├── rough.py      # 崎岖地形任务
+├── stairs.py     # 楼梯任务
+└── rl_cfg.py     # 共用 PPO 配置
+
+src/terrains/
+├── __init__.py
+├── stairs.py     # 楼梯地形预设
+└── platform.py   # 双层平台几何与预设
+```
+
 - 任务配置：`src/tasks/velocity/config/go2/flat.py`、`rough.py`、`stairs.py`；分别维护各任务的观测、奖励权重、终止条件及训练/播放设置。
 - Go2 公共配置：`src/tasks/velocity/config/go2/common.py`，绑定机器人、传感器和默认奖励参数；三个任务独立创建配置，不互相继承。
 - 通用速度任务默认配置：`src/tasks/velocity/velocity_env_cfg.py`；奖励计算函数：`src/tasks/velocity/mdp/rewards.py`。共用 PPO 参数位于 `config/go2/rl_cfg.py`。
 - 机器人模型：`src/assets/robots/unitree_go2/`。
 - 通用地形：`src/terrains/stairs.py`、`platform.py`，每种地形一个文件；机器人环境配置负责选择地形及设置训练/播放参数。
+- 调整单个任务的奖励时，在对应任务文件内修改 `cfg.rewards`；公共默认奖励的修改会影响所有未覆盖该项的任务。当前三个 Go2 任务沿用同一套默认奖励。
+- `platform.py` 提供可复用地形，目前没有注册独立的 Go2 平台训练任务。
 - 更多命令参数：使用 `--help` 查看。
 
 ## 参考
