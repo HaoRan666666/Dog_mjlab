@@ -96,6 +96,34 @@ uv run python scripts/play.py Unitree-Go2-Stairs \
 
 Viser 可显示多个评估环境，并选择单个环境查看；这些环境与训练进程中的环境相互独立。播放录屏可添加 `--video --video-length 200`，输出至 `<run>/videos/play/`。`--no-terminations` 可禁用评估时的回合终止条件。
 
+### Xbox 蓝牙手柄
+
+播放专用代码集中在 `src/playback/`：`gamepad.py` 读取设备输入，
+`gamepad_command.py` 将输入转换为环境速度指令；`scripts/play.py` 负责命令行入口和接入。
+
+在运行 `play.py` 的 Linux 电脑上，通过系统蓝牙设置配对 Xbox 手柄，然后确认设备存在：
+
+```bash
+ls /dev/input/js*
+uv run python scripts/play.py Unitree-Go2-Stairs \
+  --checkpoint-file 'logs/rsl_rl/go2_stairs/2026-11-04_01-22-03_stairs/model_14999.pt' \
+  --num-envs 1 --viewer native --no-export --gamepad
+```
+
+左摇杆上下控制前后、左右控制横移；右摇杆左右控制转向。摇杆回中时速度指令归零，
+默认将任务的训练速度范围放大 `2.0` 倍；可用 `--gamepad-speed-scale 1.5` 调整倍率。
+默认死区为 `0.12`，可用 `--gamepad-deadzone 0.2` 调整。
+手柄断开并被系统检测到后，速度指令保持零；重新连接后需重启播放。
+
+默认读取 `/dev/input/js0`，其他设备可用 `--gamepad-device /dev/input/js1` 指定。
+程序自动识别 Xbox 的 `RX/RY` 和蓝牙 HID 的 `Z/RZ` 右摇杆映射，并打印设备轴代码和所选编号。
+特殊驱动可通过 `--gamepad-axes 1 0 3` 指定前后、横移、转向轴编号，
+通过 `--gamepad-signs -1 -1 -1` 指定三个轴的方向（各项只能为 `-1` 或 `1`）。
+此功能只支持单环境，也支持 `--viewer viser`，启用后替代网页速度滑块。
+手柄必须连接到运行 Python 的电脑，连接在远程浏览器所在电脑上不会传输输入。
+若没有 `js*` 设备，请检查配对状态及系统的 `joydev` 驱动；若提示权限不足，请检查设备读取权限。
+旧 checkpoint 仍需匹配训练时的观测配置，手柄功能不会自动修复观测维度差异。
+
 ## 5. 模型导出
 
 播放默认在打开 Viewer 前导出以下文件，均包含策略的观测归一化：

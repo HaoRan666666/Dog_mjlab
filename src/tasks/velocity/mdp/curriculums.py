@@ -12,6 +12,8 @@ from .velocity_command import UniformVelocityCommandCfg
 if TYPE_CHECKING:
   from mjlab.envs import ManagerBasedRlEnv
 
+  from .terrain_progress import TerrainProgress
+
 _DEFAULT_SCENE_CFG = SceneEntityCfg("robot")
 
 
@@ -29,10 +31,17 @@ class RewardWeightStage(TypedDict):
 
 def terrain_levels_vel(
   env: ManagerBasedRlEnv,
-  env_ids: torch.Tensor,
+  env_ids: torch.Tensor | None,
   command_name: str,
   asset_cfg: SceneEntityCfg = _DEFAULT_SCENE_CFG,
+  promotion_ratio: float = 0.8,
+  promotion_distance_range: tuple[float, float] = (1.5, 4.0),
+  demotion_ratio: float = 0.5,
 ) -> torch.Tensor:
+  """Adapt distance thresholds to executed commands; failures never promote.
+
+  Requires the TerrainProgress metrics term to sample commands before reset.
+  """
   asset: Entity = env.scene[asset_cfg.name]
 
   terrain = env.scene.terrain
@@ -40,28 +49,30 @@ def terrain_levels_vel(
   terrain_generator = terrain.cfg.terrain_generator
   assert terrain_generator is not None
 
-  command = env.command_manager.get_command(command_name)
-  assert command is not None
-
-  # Compute the distance the robot walked.
-  distance = torch.norm(
-    asset.data.root_link_pos_w[env_ids, :2] - env.scene.env_origins[env_ids, :2], dim=1
+  progress: TerrainProgress = env._terrain_progress
+  assert progress.command_name == command_name
+  assert progress.robot is asset
+  if env_ids is None:
+    env_ids = torch.arange(env.num_envs, device=env.device)
+  # Only evaluate completed episodes, never initial/manual resets.
+  env_ids = env_ids[
+    (env.episode_length_buf[env_ids] > 0)
+    & env.termination_manager.dones[env_ids]
+  ]
+  distance = torch.linalg.vector_norm(
+    progress.position[env_ids, :2] - progress.spawn_pos[env_ids, :2], dim=1
   )
+  expected = progress.expected_distance[env_ids]
+  moving = expected > 1e-6
+  failed = env.termination_manager.terminated[env_ids]
+  completed = env.termination_manager.time_outs[env_ids] & ~failed
+  threshold = (expected * promotion_ratio).clamp(*promotion_distance_range)
+  move_up = completed & moving & (distance > threshold)
+  move_down = failed | (moving & (distance < expected * demotion_ratio) & ~move_up)
 
-  # Robots that walked far enough progress to harder terrains.
-  move_up = distance > terrain_generator.size[0] / 2
-
-  # Robots that walked less than half of their required distance go to simpler
-  # terrains.
-  move_down = (
-    distance < torch.norm(command[env_ids, :2], dim=1) * env.max_episode_length_s * 0.5
-  )
-  move_down *= ~move_up
-
-  # Update terrain levels.
-  terrain.update_env_origins(env_ids, move_up, move_down)
-
-  return torch.mean(terrain.terrain_levels.float())
+  if env_ids.numel():
+    terrain.update_env_origins(env_ids, move_up, move_down)
+  return terrain.terrain_levels.float().mean()
 
 
 def commands_vel(

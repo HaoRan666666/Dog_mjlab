@@ -2,7 +2,8 @@
 
 import os
 import sys
-from dataclasses import asdict, dataclass
+from contextlib import nullcontext
+from dataclasses import asdict, dataclass, fields
 from pathlib import Path
 from typing import Literal
 
@@ -34,15 +35,54 @@ class PlayConfig:
   viewer: Literal["auto", "native", "viser"] = "auto"
   no_terminations: bool = False
   """Disable all termination conditions when previewing a policy."""
+  gamepad: bool = False
+  """Control velocity with a local Linux Xbox-style gamepad."""
+  gamepad_device: str = "/dev/input/js0"
+  gamepad_deadzone: float = 0.12
+  gamepad_speed_scale: float = 2.0
+  """Scale all gamepad velocity commands after mapping the stick ranges."""
+  gamepad_axes: tuple[int, int, int] | None = None
+  """Optional joystick axis indices for vx, vy, yaw (default: auto-detect)."""
+  gamepad_signs: tuple[int, int, int] = (-1, -1, -1)
 
 
 def run_play(task_id: str, cfg: PlayConfig):
+  from src.playback.gamepad import LinuxGamepad
+
+  controller = (
+    LinuxGamepad(cfg.gamepad_device, cfg.gamepad_deadzone,
+                 cfg.gamepad_axes, cfg.gamepad_signs)
+    if cfg.gamepad else nullcontext()
+  )
+  with controller as gamepad:
+    _run_play(task_id, cfg, gamepad)
+
+
+def _run_play(task_id: str, cfg: PlayConfig, gamepad):
   configure_torch_backends()
 
   device = cfg.device or ("cuda:0" if torch.cuda.is_available() else "cpu")
 
   env_cfg = load_env_cfg(task_id, play=True)
   agent_cfg = load_rl_cfg(task_id)
+
+  if gamepad is not None:
+    from mjlab.tasks.velocity.mdp import UniformVelocityCommandCfg
+    from src.playback.gamepad_command import GamepadVelocityCommandCfg
+
+    twist = env_cfg.commands.get("twist")
+    if not isinstance(twist, UniformVelocityCommandCfg):
+      raise ValueError("Gamepad playback requires a uniform 'twist' velocity command.")
+    if cfg.num_envs not in (None, 1):
+      raise ValueError("Gamepad playback requires --num-envs 1.")
+    if cfg.gamepad_speed_scale <= 0:
+      raise ValueError("Gamepad speed scale must be greater than zero.")
+    env_cfg.scene.num_envs = 1
+    env_cfg.commands["twist"] = GamepadVelocityCommandCfg(
+      **{field.name: getattr(twist, field.name) for field in fields(twist)},
+      gamepad=gamepad,
+      speed_scale=cfg.gamepad_speed_scale,
+    )
 
   DUMMY_MODE = cfg.agent in {"zero", "random"}
   TRAINED_MODE = not DUMMY_MODE
@@ -150,12 +190,12 @@ def main():
   import src.tasks
 
   all_tasks = [task for task in list_tasks() if task.startswith("Unitree-")]
-  chosen_task, remaining_args = tyro.cli(
+  chosen_task = tyro.cli(
     tyro.extras.literal_type_from_choices(all_tasks),
+    args=sys.argv[1:2],
     add_help=True,
-    return_unknown_args=True,
-    config=mjlab.TYRO_FLAGS,
   )
+  remaining_args = sys.argv[2:]
 
   # Parse the rest of the arguments + allow overriding env_cfg and agent_cfg.
   agent_cfg = load_rl_cfg(chosen_task)
@@ -165,7 +205,6 @@ def main():
     args=remaining_args,
     default=PlayConfig(),
     prog=sys.argv[0] + f" {chosen_task}",
-    config=mjlab.TYRO_FLAGS,
   )
   del remaining_args, agent_cfg
 

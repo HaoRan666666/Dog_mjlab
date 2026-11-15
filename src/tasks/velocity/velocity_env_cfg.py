@@ -140,6 +140,10 @@ def make_velocity_env_cfg() -> ManagerBasedRlEnvCfg:
   ##
 
   metrics = {
+    "commanded_planar_speed": MetricsTermCfg(
+      func=mdp.TerrainProgress,
+      params={"command_name": "twist"},
+    ),
     "mean_action_acc": MetricsTermCfg(
       func=mdp.mean_action_acc,
     ),

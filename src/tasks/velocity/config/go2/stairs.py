@@ -1,7 +1,6 @@
 """Go2 stairs velocity task configuration."""
 
 from mjlab.envs import ManagerBasedRlEnvCfg
-from mjlab.sensor import ContactMatch, ContactSensorCfg
 from mjlab.tasks.velocity.mdp import UniformVelocityCommandCfg
 
 from src.terrains import stairs_terrain_cfg
@@ -15,21 +14,16 @@ def unitree_go2_stairs_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
   if play:
     apply_go2_play_cfg(cfg)
 
-  base_ground_sensor = next(
-    sensor
-    for sensor in (cfg.scene.sensors or ())
-    if sensor.name == "nonfoot_ground_touch"
-  )
-  assert isinstance(base_ground_sensor, ContactSensorCfg)
-  base_ground_sensor.primary = ContactMatch(
-    mode="body", pattern="base_link", entity="robot"
-  )
-  cfg.terminations.pop("fell_over")
+  cfg.terminations.pop("illegal_contact")
 
   # Stairs require flexible foothold timing instead of a fixed trot phase.
   cfg.rewards.pop("foot_gait")
   cfg.rewards.pop("foot_clearance")
   cfg.rewards["body_orientation_l2"].weight = -0.1
+  # Allow climbing motion with less vertical, action-rate, and posture pressure.
+  cfg.rewards["track_linear_velocity"].params["vertical_velocity_weight"] = 0.5
+  cfg.rewards["action_rate_l2"].weight = -0.03
+  cfg.rewards["pose"].weight = 0.5
 
   cfg.curriculum.pop("command_vel", None)
   twist_cmd = cfg.commands["twist"]
@@ -38,6 +32,8 @@ def unitree_go2_stairs_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
   twist_cmd.ranges.lin_vel_y = (-0.4, 0.6)
   twist_cmd.ranges.ang_vel_z = (-1.0, 1.0)
 
+  del cfg.observations["actor"].terms["phase"]
+  del cfg.observations["critic"].terms["phase"]
   del cfg.observations["actor"].terms["height_scan"]
   cfg.observations["actor"].history_length = 3
   cfg.observations["critic"].history_length = 3
