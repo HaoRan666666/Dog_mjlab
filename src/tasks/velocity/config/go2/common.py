@@ -1,5 +1,8 @@
 """Shared Go2 robot bindings and evaluation settings for velocity tasks."""
 
+from dataclasses import replace
+
+from mjlab.actuator import DelayedActuatorCfg
 from mjlab.envs import ManagerBasedRlEnvCfg
 from mjlab.envs import mdp as envs_mdp
 from mjlab.envs.mdp.actions import JointPositionActionCfg
@@ -20,6 +23,25 @@ def make_go2_common_env_cfg() -> ManagerBasedRlEnvCfg:
   cfg.sim.contact_sensor_maxmatch = 500
 
   cfg.scene.entities = {"robot": get_go2_robot_cfg()}
+  robot_cfg = cfg.scene.entities["robot"]
+  assert robot_cfg.articulation is not None
+  # Delay joint position targets by 0/1/2 physics steps (0/5/10 ms).
+  # Sample once per policy step, holding the lag across its physics substeps.
+  # Replace the articulation to avoid mutating the shared robot asset defaults.
+  robot_cfg.articulation = replace(
+    robot_cfg.articulation,
+    actuators=tuple(
+      DelayedActuatorCfg(
+        base_cfg=actuator,
+        delay_target="position",
+        delay_min_lag=0,
+        delay_max_lag=2,
+        delay_update_period=cfg.decimation,
+        delay_per_env_phase=False,
+      )
+      for actuator in robot_cfg.articulation.actuators
+    ),
+  )
 
   # Set raycast sensor frame to Go2 base_link.
   for sensor in cfg.scene.sensors or ():
