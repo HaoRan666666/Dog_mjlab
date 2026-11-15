@@ -38,7 +38,7 @@ class GamepadVelocityCommand(UniformVelocityCommand):
 @dataclass(kw_only=True)
 class GamepadVelocityCommandCfg(UniformVelocityCommandCfg):
   gamepad: LinuxGamepad
-  speed_scale: float = 2.0
+  speed_scale: float = 1.0
 
   def build(self, env):
     return GamepadVelocityCommand(self, env)

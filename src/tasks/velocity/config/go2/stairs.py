@@ -28,9 +28,9 @@ def unitree_go2_stairs_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
   cfg.curriculum.pop("command_vel", None)
   twist_cmd = cfg.commands["twist"]
   assert isinstance(twist_cmd, UniformVelocityCommandCfg)
-  twist_cmd.ranges.lin_vel_x = (-0.5, 0.8)
-  twist_cmd.ranges.lin_vel_y = (-0.4, 0.6)
-  twist_cmd.ranges.ang_vel_z = (-1.0, 1.0)
+  twist_cmd.ranges.lin_vel_x = (-1.0, 1.6)
+  twist_cmd.ranges.lin_vel_y = (-1.2, 1.2)
+  twist_cmd.ranges.ang_vel_z = (-2.0, 2.0)
 
   del cfg.observations["actor"].terms["phase"]
   del cfg.observations["critic"].terms["phase"]

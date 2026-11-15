@@ -111,7 +111,7 @@ uv run python scripts/play.py Unitree-Go2-Stairs \
 ```
 
 左摇杆上下控制前后、左右控制横移；右摇杆左右控制转向。摇杆回中时速度指令归零，
-默认将任务的训练速度范围放大 `2.0` 倍；可用 `--gamepad-speed-scale 1.5` 调整倍率。
+默认使用任务自身的训练速度范围；可用 `--gamepad-speed-scale 1.5` 额外调整倍率。
 默认死区为 `0.12`，可用 `--gamepad-deadzone 0.2` 调整。
 手柄断开并被系统检测到后，速度指令保持零；重新连接后需重启播放。
 

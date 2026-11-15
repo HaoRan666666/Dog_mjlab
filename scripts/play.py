@@ -39,7 +39,7 @@ class PlayConfig:
   """Control velocity with a local Linux Xbox-style gamepad."""
   gamepad_device: str = "/dev/input/js0"
   gamepad_deadzone: float = 0.12
-  gamepad_speed_scale: float = 2.0
+  gamepad_speed_scale: float = 1.0
   """Scale all gamepad velocity commands after mapping the stick ranges."""
   gamepad_axes: tuple[int, int, int] | None = None
   """Optional joystick axis indices for vx, vy, yaw (default: auto-detect)."""
