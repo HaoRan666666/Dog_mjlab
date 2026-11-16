@@ -16,6 +16,7 @@ from typing import Any, List, TypedDict
 
 import mujoco
 import numpy as np
+import trimesh
 import viser
 
 from src.assets.robots import get_go2_robot_cfg
@@ -30,9 +31,10 @@ from mjlab.terrains.terrain_generator import (
   TerrainGenerator,
   TerrainGeneratorCfg,
 )
-from mjlab.viewer.viser.conversions import (
+from mjviser.conversions import (
+  create_primitive_mesh,
   merge_geoms,
-  merge_geoms_global,
+  mujoco_mesh_to_trimesh,
 )
 
 # Supported robots for visualization.
@@ -95,7 +97,11 @@ def main():
   server = viser.ViserServer()
 
   # Load available terrains from config.
-  available_presets = ALL_TERRAINS_CFG.sub_terrains
+  # Keep the existing preview menu; 1.4 adds this entry to the upstream ALL set.
+  available_presets = {
+    name: cfg for name, cfg in ALL_TERRAINS_CFG.sub_terrains.items()
+    if name != "hf_pyramid_slope_inv"
+  }
   preset_names = ["All Terrains"] + list(available_presets.keys())
 
   # State management.
@@ -175,7 +181,18 @@ def main():
       print(f"Error: No visual geoms found for {state['robot_name']}")
       return
 
-    robot_mesh = merge_geoms_global(robot_model, robot_data, visual_geom_ids)
+    meshes = []
+    for gid in visual_geom_ids:
+      if robot_model.geom_type[gid] == mujoco.mjtGeom.mjGEOM_MESH:
+        mesh = mujoco_mesh_to_trimesh(robot_model, gid)
+      else:
+        mesh = create_primitive_mesh(robot_model, gid)
+      transform = np.eye(4)
+      transform[:3, :3] = robot_data.geom_xmat[gid].reshape(3, 3)
+      transform[:3, 3] = robot_data.geom_xpos[gid]
+      mesh.apply_transform(transform)
+      meshes.append(mesh)
+    robot_mesh = trimesh.util.concatenate(meshes)
     n_verts = len(robot_mesh.vertices)
     n_faces = len(robot_mesh.faces)
     print(f"Robot mesh: {n_verts} vertices, {n_faces} faces.")

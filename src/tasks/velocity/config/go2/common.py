@@ -2,7 +2,6 @@
 
 from dataclasses import replace
 
-from mjlab.actuator import DelayedActuatorCfg
 from mjlab.envs import ManagerBasedRlEnvCfg
 from mjlab.envs import mdp as envs_mdp
 from mjlab.envs.mdp.actions import JointPositionActionCfg
@@ -27,13 +26,13 @@ def make_go2_common_env_cfg() -> ManagerBasedRlEnvCfg:
   assert robot_cfg.articulation is not None
   # Delay joint position targets by 0/1/2 physics steps (0/5/10 ms).
   # Sample once per policy step, holding the lag across its physics substeps.
+  # MJLab 1.4 fuses matching builtin configs: all 12 joints share a lag per env.
   # Replace the articulation to avoid mutating the shared robot asset defaults.
   robot_cfg.articulation = replace(
     robot_cfg.articulation,
     actuators=tuple(
-      DelayedActuatorCfg(
-        base_cfg=actuator,
-        delay_target="position",
+      replace(
+        actuator,
         delay_min_lag=0,
         delay_max_lag=2,
         delay_update_period=cfg.decimation,

@@ -5,6 +5,11 @@
 
 ## 1. 安装环境
 
+- 依赖现已锁定到 MJLab 1.4.0。迁移细节、验证记录和回退步骤见
+  [迁移报告](MJLAB_1_4_MIGRATION_REPORT.md)。
+- 默认 `.venv` 已同步到 MJLab 1.4.0，直接使用 `uv run` 即可。
+  若当前终端曾设置 `UV_PROJECT_ENVIRONMENT`，可执行 `unset UV_PROJECT_ENVIRONMENT` 恢复使用默认环境。
+
 - 环境要求：Linux、Python 3.11、uv，以及支持 CUDA 12.8 的 NVIDIA GPU 驱动。
 - 以下命令在项目根目录执行；`uv run` 自动使用 `.venv`，无需手动激活。
 
@@ -33,10 +38,10 @@ uv run tensorboard --logdir logs/rsl_rl
 显存不足时，可在训练命令后添加 `--env.scene.num-envs 256`，再按显存情况调整。楼梯任务使用自动接触缓冲容量（`nconmax=None`），地形规模、并行环境数和视频渲染都会影响显存占用。
 
 Go2 三个任务的训练和播放均启用关节位置指令延迟：在 `0、1、2` 个物理步中均匀随机采样，
-当前物理步长 `5 ms`，对应 `0、5、10 ms`。每个环境的髋、大腿、小腿执行器组分别采样，
-同组四条腿共享延迟；每个控制步重新采样一次，并在该控制步的 4 个物理子步内保持。
+当前物理步长 `5 ms`，对应 `0、5、10 ms`。采用 MJLab 1.4 原生内置执行器融合机制，
+每个环境的髋、大腿、小腿共12个关节共享一个延迟值，各环境分别采样；每个控制步重新采样一次，并在该控制步的4个物理子步内保持。
 reset 时仅清空对应环境的历史，首次指令填充历史，避免读到上一回合的目标。
-配置位于 `src/tasks/velocity/config/go2/common.py` 的 `DelayedActuatorCfg`；
+配置位于 `src/tasks/velocity/config/go2/common.py`，通过 `dataclasses.replace` 给机器人原生 `BuiltinPositionActuatorCfg` 设置延迟参数；旧的独立分组适配文件已移除。
 将 `delay_min_lag` 和 `delay_max_lag` 都设为 `0` 可关闭延迟。
 本项模拟目标指令传输延迟，观测和 PD 增益保持原配置。正在运行的进程需重新启动才会生效。
 
@@ -44,7 +49,7 @@ reset 时仅清空对应环境的历史，首次指令填充历史，避免读�
 
 ```bash
 uv run python scripts/train.py Unitree-Go2-Stairs \
-  --agent.run-name stairs --video \
+  --agent.run-name stairs --video True \
   --video-length 200 --video-interval 2000
 ```
 
@@ -71,13 +76,13 @@ Go2 默认相机跟踪 `base_link`，距离 1.5 m、俯仰角 -10°、方位角 
 
 TensorBoard 的 `--logdir logs/rsl_rl` 可同时查看所有任务；仅查看 Rough 时使用 `--logdir logs/rsl_rl/go2_rough`。已有日志保持原位置，正在运行的训练仍写入启动时的目录。
 
-Stairs 使用上游正金字塔台阶、倒金字塔台阶和平地。机器人从地形中心向外运动时，正金字塔对应下台阶，倒金字塔对应上台阶；训练的 20 列按 15%/65%/20% 分配。实际运动方向仍由速度指令和机器人朝向决定。
+Stairs 使用上游正金字塔台阶、倒金字塔台阶和平地。机器人从地形中心向外运动时，正金字塔对应下台阶，倒金字塔对应上台阶；实际运动方向仍由速度指令和机器人朝向决定。采用 MJLab 1.4 默认地形机制：训练时每种地形一列，形成 20 行 × 3 列，按 15%/65%/20% 分配机器人（整数分配存在取整）。1024 环境初始分配为 154/665/205。`curriculum=True` 时生成器忽略 `num_cols`，仍保留原台阶高度范围和课程升降级规则；Play 使用随机生成的 5×5 地形。
 
 断点续训示例（替换运行目录和 checkpoint 文件名）：
 
 ```bash
 uv run python scripts/train.py Unitree-Go2-Rough \
-  --agent.resume --agent.load-run '<run>' --agent.load-checkpoint 'model_500.pt'
+  --agent.resume True --agent.load-run '<run>' --agent.load-checkpoint 'model_500.pt'
 ```
 
 续训默认从对应任务目录查找；若要从旧 `go2_velocity` 目录续训，添加 `--agent.experiment-name go2_velocity`（新日志也会写入该目录）。旧 checkpoint 仍可通过完整路径播放。
@@ -173,6 +178,7 @@ src/terrains/
 - 通用速度任务默认配置：`src/tasks/velocity/velocity_env_cfg.py`；奖励计算函数：`src/tasks/velocity/mdp/rewards.py`。共用 PPO 参数位于 `config/go2/rl_cfg.py`。
 - 机器人模型：`src/assets/robots/unitree_go2/`。
 - 通用地形：`src/terrains/stairs.py`、`platform.py`，每种地形一个文件；机器人环境配置负责选择地形及设置训练/播放参数。
+- Train/Play 直接将任务配置传给 `ManagerBasedRlEnv`，使用 MJLab 1.4 默认地形生成及环境分配。Rough 训练为 10×7，Stairs 为 20×3；两者 Play 均为随机 5×5，Flat 使用平面。旧版地形列展开和初始分配适配已移除。
 - 调整单个任务的奖励时，在对应任务文件内修改 `cfg.rewards`；公共默认奖励的修改会影响所有未覆盖该项的任务。当前三个 Go2 任务沿用同一套默认奖励。
 - `platform.py` 提供可复用地形，目前没有注册独立的 Go2 平台训练任务。
 - 更多命令参数：使用 `--help` 查看。

@@ -30,7 +30,10 @@ class GamepadVelocityCommand(UniformVelocityCommand):
     # Bypass the parent's Viser slider override and heading/standing logic.
     CommandTerm.compute(self, dt)
 
-  def create_gui(self, name, server, get_env_idx):
+  def create_gui(
+    self, name, server, get_env_idx, on_change=None, request_action=None
+  ):
+    # This panel is informational; physical input needs no GUI callbacks.
     with server.gui.add_folder(name.capitalize()):
       server.gui.add_markdown("Physical gamepad controls velocity. Center sticks to stop.")
 

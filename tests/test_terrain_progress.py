@@ -8,7 +8,6 @@ import torch
 from mjlab.managers.metrics_manager import MetricsTermCfg
 from src.tasks.velocity.mdp.curriculums import terrain_levels_vel
 from src.tasks.velocity.mdp.terrain_progress import TerrainProgress
-from src.terrains.stairs import stairs_terrain_cfg
 
 
 class Scene(dict):
@@ -16,17 +15,14 @@ class Scene(dict):
 
 
 def make_env(n=1):
-  generator = stairs_terrain_cfg()
-  generator.curriculum = True
   data = SimpleNamespace(
     data=SimpleNamespace(qpos=torch.zeros(n, 7)),
     indexing=SimpleNamespace(free_joint_q_adr=torch.arange(7)),
   )
   robot = SimpleNamespace(data=data)
   terrain = SimpleNamespace(
-    cfg=SimpleNamespace(terrain_generator=generator),
+    cfg=SimpleNamespace(terrain_generator=SimpleNamespace()),
     terrain_levels=torch.ones(n, dtype=torch.long),
-    terrain_types=torch.full((n,), 3, dtype=torch.long),
   )
   def update(ids, up, down):
     terrain.last_update = (ids.clone(), up.clone(), down.clone())
@@ -34,7 +30,6 @@ def make_env(n=1):
   terrain.update_env_origins = update
   scene = Scene(robot=robot)
   scene.terrain = terrain
-  scene.env_origins = torch.zeros(n, 3)
   command = torch.zeros(n, 3)
   env = SimpleNamespace(
     num_envs=n, device="cpu", step_dt=0.1, scene=scene,
@@ -129,8 +124,6 @@ class CurriculumTests(unittest.TestCase):
     env.episode_length_buf[:] = 10
     terrain_levels_vel(env, None, 'twist')
     self.assertFalse(hasattr(env.scene.terrain, 'last_update'))
-
-
 
 if __name__ == '__main__':
   unittest.main()
