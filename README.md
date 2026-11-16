@@ -6,7 +6,7 @@
 ## 1. 安装环境
 
 - 依赖现已锁定到 MJLab 1.4.0。迁移细节、验证记录和回退步骤见
-  [迁移报告](MJLAB_1_4_MIGRATION_REPORT.md)。
+  [迁移报告](docs/reports/MJLAB_1_4_MIGRATION_REPORT.md)。
 - 默认 `.venv` 已同步到 MJLab 1.4.0，直接使用 `uv run` 即可。
   若当前终端曾设置 `UV_PROJECT_ENVIRONMENT`，可执行 `unset UV_PROJECT_ENVIRONMENT` 恢复使用默认环境。
 
@@ -178,11 +178,33 @@ src/terrains/
 - 通用速度任务默认配置：`src/tasks/velocity/velocity_env_cfg.py`；奖励计算函数：`src/tasks/velocity/mdp/rewards.py`。共用 PPO 参数位于 `config/go2/rl_cfg.py`。
 - 机器人模型：`src/assets/robots/unitree_go2/`。
 - 通用地形：`src/terrains/stairs.py`、`platform.py`，每种地形一个文件；机器人环境配置负责选择地形及设置训练/播放参数。
-- Train/Play 直接将任务配置传给 `ManagerBasedRlEnv`，使用 MJLab 1.4 默认地形生成及环境分配。Rough 训练为 10×7，Stairs 为 20×3；两者 Play 均为随机 5×5，Flat 使用平面。旧版地形列展开和初始分配适配已移除。
+- 无视觉任务使用原生 `ManagerBasedRlEnv` 和 MJLab 1.4 地形机制；视觉任务通过少量环境连接代码接入 P-BFM 深度模块，详见[深度相机使用说明](docs/depth_camera.md)。Rough 训练为 10×7，Stairs 为 20×3；两者 Play 均为随机 5×5，Flat 使用平面。旧版地形列展开和初始分配适配已移除。
 - 调整单个任务的奖励时，在对应任务文件内修改 `cfg.rewards`；公共默认奖励的修改会影响所有未覆盖该项的任务。当前三个 Go2 任务沿用同一套默认奖励。
 - `platform.py` 提供可复用地形，目前没有注册独立的 Go2 平台训练任务。
 - 更多命令参数：使用 `--help` 查看。
 
+## 8. 深度视觉台阶任务
+
+`Unitree-Go2-Stairs-Depth` 在原楼梯任务上给Actor增加深度输入，配置位于 `src/tasks/velocity/config/go2/stairs_depth.py`。保留P-BFM逐帧共享CNN：8帧各输出256维特征，按旧到新拼接2048维，与原135维本体观测一同进入MLP。**不使用GRU**，Actor隐藏层仍512/256/128，Critic、PPO、Runner沿用原实现，无速度估计器或辅助loss。
+
+```bash
+uv run python scripts/train.py Unitree-Go2-Stairs-Depth \
+  --env.scene.num-envs 16 --agent.max-iterations 2 --agent.run-name stairs_depth
+
+uv run python scripts/play.py Unitree-Go2-Stairs-Depth \
+  --checkpoint-file 'logs/rsl_rl/go2_stairs_depth/<run>/model_1.pt' \
+  --num-envs 1 --viewer viser --no-export
+```
+
+第三视角检查扫描范围可运行 `uv run python scripts/play.py Unitree-Go2-Stairs-Depth --agent zero --num-envs 1 --viewer viser --show-depth-rays`；颜色和操作见[扫描范围说明](docs/depth_camera.md#第三视角检查扫描范围)。
+
+任务自动创建相机；旧独立相机开关已移除。默认16训练环境，CPU训练可加`--gpu-ids None`。原无视觉任务仍可用；此前`go2_stairs_pbfm_depth`的旧模型和原无视觉模型都不能直接加载到新深度任务，需要重新训练。
+
+导出使用原生CNNModel的两个输入：135维本体观测和float32 `[1,8,18,32]` 深度（外部uint8/255）；TorchScript调用`policy(obs, [depth])`，ONNX输入名为`obs`、`depth_image`。
+
+已通过CPU/GPU短时PPO更新、CNN梯度、保存加载、导出、实际Train/Play入口及Viser服务端验证；未完成长期爬阶训练或证明视觉收益。详见[方案](docs/reports/PBFM_DEPTH_REPRODUCTION_PLAN.md)和[差异、测试结果与命令](docs/reports/PBFM_DEPTH_REPRODUCTION_REPORT.md)。
+
 ## 参考
 
 - [Unitree RL MJLab](https://github.com/unitreerobotics/unitree_rl_mjlab)
+- 深度感知与视觉策略参考 [RoboParty/P-BFM](https://github.com/Roboparty/P-BFM)，派生模块适用 CC BY-NC 4.0；[深度模块来源说明](docs/depth_camera.md#来源与许可)与[视觉移植许可说明](docs/reports/PBFM_DEPTH_REPRODUCTION_REPORT.md)。

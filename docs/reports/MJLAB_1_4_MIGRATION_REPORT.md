@@ -1,3 +1,5 @@
+> 清理记录：tests/test_joint_delay.py 与 tests/test_terrain_progress.py 已按用户要求删除。以下单元测试计数及执行结果均为删除前的历史记录。
+
 # MJLab 1.4.0 迁移报告
 
 测试精简记录：按用户要求删除了单独检查内部融合组数量、缓冲对象身份及set_lags别名的用例，以及零延迟用例中的内部组数量断言；保留实际控制输出、延迟周期、部分reset、零延迟、机器人参数和课程边界验证。清理了多余配置复制及未使用的地形测试夹具字段。当前共11项测试，执行 `uv run --no-sync python -m unittest discover -s tests -v` 全部通过。下文12项/15项计数为此前执行时的历史结果。
@@ -10,7 +12,7 @@
 
 本次验证：12项现有单元测试全部通过；Flat/Rough/Stairs的训练和Play配置均确认使用原生位置执行器和原延迟参数。Stairs训练/Play各16个CPU环境，实际确认零custom执行器、一个融合延迟组，严格加载旧 `2026-11-15_22-46-30_stairs_adaptive/model_29999.pt` 的Actor并各运行20步；动作、观测、奖励、qpos/qvel/qacc均有限，输入输出维度保持135/777/12。训练配置继续完成2次真实PPO更新，Actor/Critic均更新且参数有限，value loss为0.0557434、0.0924445，surrogate loss为0.102361、-0.0492015。Critic为新初始化，此检查不是完整续训或收敛验证；未改写checkpoint、未运行GPU/Viser/实体手柄检查。
 
-复查命令：`uv run --no-sync python -m unittest discover -s tests -v`；短训练使用 `uv run python scripts/train.py Unitree-Go2-Stairs --gpu-ids None --env.scene.num-envs 16 --agent.max-iterations 2 --agent.run-name native_actuator_check`。下次启动Train/Play即使用原生共享延迟，现有进程不会热切换。
+短训练使用 `uv run python scripts/train.py Unitree-Go2-Stairs --gpu-ids None --env.scene.num-envs 16 --agent.max-iterations 2 --agent.run-name native_actuator_check`。下次启动Train/Play即使用原生共享延迟，现有进程不会热切换。
 
 ## 此前变更：采用1.4默认地形机制
 
@@ -26,7 +28,7 @@
 - 在上述训练环境继续执行2次真实PPO更新，Actor/Critic参数均更新且有限；value loss为0.0662641、0.0979462，surrogate loss为0.155157、-0.0459357。仅加载旧Actor，Critic为新初始化；这不是完整checkpoint续训或收敛验证。检查期间未写回旧checkpoint，也未新增项目测试文件。
 - 本次未运行GPU仿真、Viser浏览器或实体手柄检查；CPU后端初始化时提示无可见CUDA设备，CPU检查正常完成。地形的1024环境分配检查不代表1024环境GPU仿真验收。
 
-可用现有入口复查：`uv run --no-sync python -m unittest discover -s tests -v`；短训练使用 `uv run python scripts/train.py Unitree-Go2-Stairs --gpu-ids None --env.scene.num-envs 16 --agent.max-iterations 2 --agent.run-name terrain14_check`。下次启动Train/Play即采用新地图；已启动的进程保持启动时的地图。
+短训练使用 `uv run python scripts/train.py Unitree-Go2-Stairs --gpu-ids None --env.scene.num-envs 16 --agent.max-iterations 2 --agent.run-name terrain14_check`。下次启动Train/Play即采用新地图；已启动的进程保持启动时的地图。
 
 ## 初次迁移结论与当时状态
 
@@ -197,7 +199,6 @@ export MPLCONFIGDIR=/tmp/dog-mjlab-mpl
 export XDG_CACHE_HOME=/tmp/dog-mjlab-cache
 uv sync --locked
 uv run python scripts/list_envs.py
-uv run python -m unittest discover -s tests -v
 # 三个任务分别执行；保持原PPO超参数，仅减小环境数和总迭代数。
 uv run python scripts/train.py Unitree-Go2-Flat \
   --gpu-ids None --env.scene.num-envs 16 \

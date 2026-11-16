@@ -10,13 +10,14 @@ from typing import Literal, cast
 
 import tyro
 
-from mjlab.envs import ManagerBasedRlEnv, ManagerBasedRlEnvCfg
+from mjlab.envs import ManagerBasedRlEnvCfg
 from mjlab.rl import MjlabOnPolicyRunner, RslRlBaseRunnerCfg, RslRlVecEnvWrapper
 from mjlab.tasks.registry import list_tasks, load_env_cfg, load_rl_cfg, load_runner_cls
 from mjlab.utils.gpu import select_gpus
 from mjlab.utils.os import dump_yaml, get_checkpoint_path
 from mjlab.utils.torch import configure_torch_backends
 from mjlab.utils.wrappers import VideoRecorder
+from src.perception import make_env
 
 
 @dataclass(frozen=True)
@@ -67,8 +68,8 @@ def run_train(task_id: str, cfg: TrainConfig, log_dir: Path) -> None:
   if rank == 0:
     print(f"[INFO] Logging experiment in directory: {log_dir}")
 
-  env = ManagerBasedRlEnv(
-    cfg=cfg.env, device=device, render_mode="rgb_array" if cfg.video else None
+  env = make_env(
+    cfg=cfg.env, device=device, render_mode="rgb_array" if cfg.video else None,
   )
 
   log_root_path = log_dir.parent  # Go up from specific run dir to experiment dir.
@@ -94,7 +95,7 @@ def run_train(task_id: str, cfg: TrainConfig, log_dir: Path) -> None:
   env = RslRlVecEnvWrapper(env, clip_actions=cfg.agent.clip_actions)
 
   agent_cfg = asdict(cfg.agent)
-  env_cfg = asdict(cfg.env)
+  env_cfg = asdict(env.unwrapped.cfg)
 
   runner_cls = load_runner_cls(task_id)
   if runner_cls is None:

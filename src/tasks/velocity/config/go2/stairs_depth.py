@@ -1,0 +1,40 @@
+"""Existing Go2 stairs task with depth added only to the Actor's inputs."""
+
+from dataclasses import fields, replace
+from mjlab.utils.lab_api.math import quat_from_matrix
+from mjlab.managers import ObservationGroupCfg, ObservationTermCfg
+from src.perception.depth_observation import DepthObservationEnvCfg, depth_image
+from src.perception.depth_camera import torso_from_optical_rotation
+from src.perception.instinct_direct_depth import DirectDepthConfig, MAXCROP_PROFILE, depth_config_for_profile
+from .stairs import unitree_go2_stairs_env_cfg
+from .rl_cfg import unitree_go2_ppo_runner_cfg
+
+
+def go2_depth_config():
+  # Keep the previous float32 mount conversion, including its rounding.
+  q = quat_from_matrix(torso_from_optical_rotation(30.0).float())[[1, 2, 3, 0]].tolist()
+  return depth_config_for_profile(MAXCROP_PROFILE, replace(
+    DirectDepthConfig(), mount_body="base_link", mount_pos=(.34, 0., .04),
+    optical_quat_torso_xyzw=tuple(q), include_geom_groups=(0,), exclude_parent_body=True,
+  ))
+
+
+def unitree_go2_stairs_depth_env_cfg(play=False):
+  original = unitree_go2_stairs_env_cfg(play)
+  cfg = DepthObservationEnvCfg(
+    **{f.name: getattr(original, f.name) for f in fields(original)},
+    pb_depth=go2_depth_config(),
+  )
+  cfg.observations["depth_image"] = ObservationGroupCfg(
+    terms={"image": ObservationTermCfg(func=depth_image)},
+    concatenate_terms=True, enable_corruption=False,
+  )
+  cfg.scene.num_envs = 1 if play else 16
+  return cfg
+
+
+def unitree_go2_stairs_depth_runner_cfg():
+  cfg = unitree_go2_ppo_runner_cfg("go2_stairs_depth")
+  cfg.actor.class_name = "src.tasks.velocity.rl.depth_encoder:StairsDepthActor"
+  cfg.obs_groups = {"actor": ("actor", "depth_image"), "critic": ("critic",)}
+  return cfg

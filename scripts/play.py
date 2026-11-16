@@ -1,6 +1,7 @@
 """Script to play RL agent with RSL-RL."""
 
 import os
+import json
 import sys
 from contextlib import nullcontext
 from dataclasses import asdict, dataclass, fields
@@ -10,13 +11,13 @@ from typing import Literal
 import torch
 import tyro
 
-from mjlab.envs import ManagerBasedRlEnv
 from mjlab.rl import MjlabOnPolicyRunner, RslRlVecEnvWrapper
 from mjlab.rl.exporter_utils import attach_metadata_to_onnx, get_base_metadata
 from mjlab.tasks.registry import list_tasks, load_env_cfg, load_rl_cfg, load_runner_cls
 from mjlab.utils.torch import configure_torch_backends
 from mjlab.utils.wrappers import VideoRecorder
 from mjlab.viewer import NativeMujocoViewer, ViserPlayViewer
+from src.perception import make_env
 
 
 @dataclass(frozen=True)
@@ -33,6 +34,8 @@ class PlayConfig:
   video_width: int | None = None
   camera: int | str | None = None
   viewer: Literal["auto", "native", "viser"] = "auto"
+  show_depth_rays: bool = False
+  """Show the depth camera's actual rays and crop in third-person Viser view."""
   no_terminations: bool = False
   """Disable all termination conditions when previewing a policy."""
   gamepad: bool = False
@@ -65,6 +68,13 @@ def _run_play(task_id: str, cfg: PlayConfig, gamepad):
 
   env_cfg = load_env_cfg(task_id, play=True)
   agent_cfg = load_rl_cfg(task_id)
+
+  if cfg.show_depth_rays:
+    from src.perception.depth_observation import DepthObservationEnvCfg
+    if not isinstance(env_cfg, DepthObservationEnvCfg):
+      raise ValueError("--show-depth-rays requires a depth task such as Unitree-Go2-Stairs-Depth")
+    if cfg.viewer == "native":
+      raise ValueError("--show-depth-rays requires --viewer viser (or auto)")
 
   if gamepad is not None:
     from mjlab.tasks.velocity.mdp import UniformVelocityCommandCfg
@@ -117,7 +127,7 @@ def _run_play(task_id: str, cfg: PlayConfig, gamepad):
     print(
       "[WARN] Video recording with dummy agents is disabled (no checkpoint/log_dir)."
     )
-  env = ManagerBasedRlEnv(cfg=env_cfg, device=device, render_mode=render_mode)
+  env = make_env(cfg=env_cfg, device=device, render_mode=render_mode)
 
   if TRAINED_MODE and cfg.video:
     print("[INFO] Recording videos during play")
@@ -162,13 +172,23 @@ def _run_play(task_id: str, cfg: PlayConfig, gamepad):
       runner.export_policy_to_jit(str(export_dir), filename="policy.pt")
       runner.export_policy_to_onnx(str(export_dir), filename="policy.onnx")
       metadata = get_base_metadata(env.unwrapped, log_dir.name)
+      from src.perception.depth_observation import DepthObservationEnvCfg
+      if isinstance(env.unwrapped.cfg, DepthObservationEnvCfg):
+        metadata.update({
+          "observation_names": ["obs", "depth_image"],
+          "obs_input": "float32 [N,135]; original stairs actor observation order",
+          "depth_input": "float32 [N,8,18,32] normalized [0,1]; uint8 /255 before exported graph",
+          "depth_encoder": "shared CNN per frame; concatenate oldest to newest; no GRU",
+          "depth_config": json.dumps(asdict(env.unwrapped.cfg.pb_depth)),
+        })
+        (export_dir / "depth_contract.json").write_text(json.dumps(metadata, indent=2)+"\n")
       attach_metadata_to_onnx(str(export_dir / "policy.onnx"), metadata)
       print(f"[INFO]: Exported TorchScript and ONNX policies to: {export_dir}")
 
   # Handle "auto" viewer selection.
   if cfg.viewer == "auto":
     has_display = bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
-    resolved_viewer = "native" if has_display else "viser"
+    resolved_viewer = "native" if has_display and not cfg.show_depth_rays else "viser"
     del has_display
   else:
     resolved_viewer = cfg.viewer
@@ -176,7 +196,11 @@ def _run_play(task_id: str, cfg: PlayConfig, gamepad):
   if resolved_viewer == "native":
     NativeMujocoViewer(env, policy).run()
   elif resolved_viewer == "viser":
-    ViserPlayViewer(env, policy).run()
+    if cfg.show_depth_rays:
+      from src.playback.depth_scan import DepthScanViserViewer
+      DepthScanViserViewer(env, policy).run()
+    else:
+      ViserPlayViewer(env, policy).run()
   else:
     raise RuntimeError(f"Unsupported viewer backend: {resolved_viewer}")
 
