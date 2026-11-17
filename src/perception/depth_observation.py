@@ -13,27 +13,28 @@ from .instinct_direct_depth import DirectDepthConfig, DirectDepthRuntime
 @dataclass(kw_only=True)
 class DepthObservationEnvCfg(ManagerBasedRlEnvCfg):
   pb_depth: DirectDepthConfig
+  depth_noise: bool = True
+  """Apply the configured image noise during training and playback."""
 
 
 def depth_image(env):
   """Shape probe at manager construction; cached depth on subsequent calls."""
   if hasattr(env, "_depth_obs"):
     return env._depth_obs
-  return torch.zeros(env.num_envs, 8, 18, 32, dtype=torch.uint8, device=env.device)
+  return torch.zeros(env.num_envs, *env.cfg.pb_depth.observation_shape,
+                     dtype=torch.uint8, device=env.device)
 
 
 class DepthObservationEnv(ManagerBasedRlEnv):
   def _configure_gym_env_spaces(self):
     super()._configure_gym_env_spaces()
     self.single_observation_space.spaces["depth_image"] = Box(
-      shape=(8, 18, 32), low=0, high=255, dtype="uint8")
+      shape=self.cfg.pb_depth.observation_shape, low=0, high=255, dtype="uint8")
     self.observation_space = batch_space(self.single_observation_space, self.num_envs)
 
   def __init__(self, cfg, device, **kwargs):
     c = cfg.pb_depth
     c.validate()
-    if (c.num_output_frames, c.output_height, c.output_width) != (8,18,32):
-      raise ValueError("Shared-frame stairs Actor requires depth [8,18,32]")
     camera = c.camera_config()
     sensor = make_depth_camera_sensor_cfg(
       camera, torso_body_name=c.mount_body, ray_origin_shift=c.min_distance,
@@ -45,7 +46,9 @@ class DepthObservationEnv(ManagerBasedRlEnv):
     cfg = replace(cfg, scene=replace(cfg.scene, sensors=(*(cfg.scene.sensors or ()), sensor)))
     super().__init__(cfg, device, **kwargs)
     self.depth_sensor = self.scene.sensors[camera.name]
-    self.depth_runtime = DirectDepthRuntime(self.num_envs, self.device, c, enable_noise=False)
+    self.depth_runtime = DirectDepthRuntime(
+      self.num_envs, self.device, c, enable_noise=cfg.depth_noise,
+    )
     self.sim.forward()
     self.sim.sense()
     self._refresh_depth(reset_ids=torch.arange(self.num_envs, device=self.device))
@@ -60,7 +63,9 @@ class DepthObservationEnv(ManagerBasedRlEnv):
     if advance:
       self.depth_runtime.append_from_sensor(self.depth_sensor)
     if reset_ids is not None:
-      self.depth_runtime.reset_from_sensor(self.depth_sensor, reset_ids)
+      self.depth_runtime.reset_from_sensor(
+        self.depth_sensor, reset_ids, reuse_current_frame=advance,
+      )
     # A later partial reset must never mutate an already returned rollout sample.
     self._depth_obs = self.depth_runtime.observation().clone()
 

@@ -5,7 +5,7 @@ import json
 import sys
 import math
 from contextlib import nullcontext
-from dataclasses import asdict, dataclass, fields
+from dataclasses import asdict, dataclass, fields, replace
 from pathlib import Path
 from typing import Literal
 
@@ -39,6 +39,8 @@ class PlayConfig:
   """Show the depth camera's actual rays and crop in third-person Viser view."""
   show_depth_images: bool = False
   """Show full depth, processed crop and Actor history images in Viser."""
+  depth_noise: bool = True
+  """Apply configured RP1 image noise when a depth camera is present."""
   no_terminations: bool = False
   """Disable all termination conditions when previewing a policy."""
   gamepad: bool = False
@@ -87,10 +89,10 @@ def _run_play(task_id: str, cfg: PlayConfig, controller):
   env_cfg = load_env_cfg(task_id, play=True)
   agent_cfg = load_rl_cfg(task_id)
   policy_uses_depth = "depth_image" in agent_cfg.obs_groups.get("actor", ())
+  from src.perception.depth_observation import DepthObservationEnvCfg
 
   show_depth = cfg.show_depth_rays or cfg.show_depth_images
   if show_depth:
-    from src.perception.depth_observation import DepthObservationEnvCfg
     if not isinstance(env_cfg, DepthObservationEnvCfg):
       if task_id not in {"Unitree-Go2-Flat", "Unitree-Go2-Rough", "Unitree-Go2-Stairs"}:
         raise ValueError("Depth visualization requires a Go2 task")
@@ -99,6 +101,9 @@ def _run_play(task_id: str, cfg: PlayConfig, controller):
       print("[INFO]: Depth camera enabled for viewing only; policy inputs are unchanged.")
     if cfg.viewer == "native":
       raise ValueError("Depth visualization requires --viewer viser (or auto)")
+
+  if isinstance(env_cfg, DepthObservationEnvCfg):
+    env_cfg = replace(env_cfg, depth_noise=cfg.depth_noise)
 
   if controller is not None:
     from mjlab.tasks.velocity.mdp import UniformVelocityCommandCfg
@@ -194,12 +199,15 @@ def _run_play(task_id: str, cfg: PlayConfig, controller):
       metadata = get_base_metadata(env.unwrapped, log_dir.name)
       from src.perception.depth_observation import DepthObservationEnvCfg
       if policy_uses_depth and isinstance(env.unwrapped.cfg, DepthObservationEnvCfg):
+        depth_cfg = env.unwrapped.cfg.pb_depth
+        frames, height, width = depth_cfg.observation_shape
         metadata.update({
           "observation_names": ["obs", "depth_image"],
           "obs_input": "float32 [N,135]; original stairs actor observation order",
-          "depth_input": "float32 [N,8,18,32] normalized [0,1]; uint8 /255 before exported graph",
+          "depth_input": f"float32 [N,{frames},{height},{width}] normalized [0,1]; uint8 /255 before exported graph",
           "depth_encoder": "shared CNN per frame; concatenate oldest to newest; no GRU",
-          "depth_config": json.dumps(asdict(env.unwrapped.cfg.pb_depth)),
+          "depth_config": json.dumps(asdict(depth_cfg)),
+          "depth_noise_enabled": str(env.unwrapped.cfg.depth_noise).lower(),
         })
         (export_dir / "depth_contract.json").write_text(json.dumps(metadata, indent=2)+"\n")
       attach_metadata_to_onnx(str(export_dir / "policy.onnx"), metadata)

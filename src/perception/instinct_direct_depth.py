@@ -1,7 +1,10 @@
 # Copied from RoboParty/P-BFM, commit 2aa985ac50162e446532d1e7231f81902c221e49.
 # SPDX-License-Identifier: CC-BY-NC-4.0
 # See docs/third_party/P-BFM-LICENSE.txt and docs/reports/PBFM_DEPTH_REPRODUCTION_REPORT.md.
-# Source: pbfm/perception/instinct_direct_depth.py; only the local import path is adapted.
+# Source: pbfm/perception/instinct_direct_depth.py.
+# Local changes: optional RP1 noise on the Go2 crop, cached processed frames,
+# selective reset sampling, and configurable image/history dimensions.
+# The RP1 noise function is unchanged.
 """Shared direct-depth preprocessing and temporal stacking.
 
 The default mount is G1; RobotTrainingSpec can supply the RP1 mount. Image
@@ -15,6 +18,7 @@ from __future__ import annotations
 import math
 import random
 from dataclasses import dataclass, replace
+from typing import Literal
 
 import torch
 import torch.nn.functional as F
@@ -27,11 +31,13 @@ BASELINE_TYPE = "rp1_direct_depth"
 DEPTH_CONVENTION = "optical_top_down_v1"
 MAXCROP_PROFILE = "optical_z_maxcrop18_reset_v2"
 RP1_PUFO_PROFILE = "rp1_pufo"
+PROOF_CAMERA_PROFILE = "optical_z_proof_crop2_v1"
 
 
 @dataclass(frozen=True)
 class DirectDepthConfig:
     processing_profile: str = "legacy_rp1"
+    noise_profile: Literal["none", "rp1_pufo"] = "none"
     depth_convention: str = DEPTH_CONVENTION
     width: int = 64
     height: int = 36
@@ -78,20 +84,37 @@ class DirectDepthConfig:
     def max_delay_frames(self) -> int:
         return self.delayed_frame_ranges[1]
 
+    @property
+    def observation_shape(self) -> tuple[int, int, int]:
+        """Temporal channels, height, width for observations and exported input."""
+        return (self.num_output_frames, self.output_height, self.output_width)
+
+    @property
+    def required_history_length(self) -> int:
+        return (self.num_output_frames - 1) * self.history_skip_frames + self.max_delay_frames + 1
+
     def validate(self) -> None:
+        if self.noise_profile not in {"none", RP1_PUFO_PROFILE}:
+            raise ValueError(f"Unknown depth noise profile: {self.noise_profile}")
         if self.depth_convention != DEPTH_CONVENTION:
             raise ValueError(
                 f"direct-depth convention must be {DEPTH_CONVENTION!r}, got {self.depth_convention!r}"
             )
-        if (self.width, self.height) != (64, 36):
+        if self.processing_profile == PROOF_CAMERA_PROFILE:
+            if (self.height, self.width, self.crop) != (27, 48, (2, 2, 2, 2)):
+                raise ValueError("PROOF camera requires 27x48 (HxW) with a 2-pixel crop on each side")
+        elif (self.width, self.height) != (64, 36):
             raise ValueError("Direct depth requires a 64x36 source image")
-        if self.processing_profile not in {"legacy_rp1", MAXCROP_PROFILE, RP1_PUFO_PROFILE}:
+        if self.processing_profile not in {"legacy_rp1", MAXCROP_PROFILE, RP1_PUFO_PROFILE, PROOF_CAMERA_PROFILE}:
             raise ValueError(f"Unknown depth processing profile: {self.processing_profile}")
-        expected = {MAXCROP_PROFILE: (18, 32), RP1_PUFO_PROFILE: (18, 36), "legacy_rp1": (36, 32)}[self.processing_profile]
+        expected = {MAXCROP_PROFILE: (18, 32), RP1_PUFO_PROFILE: (18, 36),
+                    PROOF_CAMERA_PROFILE: (23, 44), "legacy_rp1": (36, 32)}[self.processing_profile]
         if (self.output_height, self.output_width) != expected:
             raise ValueError(f"Depth profile requires output shape {expected}")
-        if self.history_length != 37 or self.sampled_ages != (35, 30, 25, 20, 15, 10, 5, 0):
-            raise ValueError("Direct depth requires the 37-frame, skip-5 history contract")
+        if self.num_output_frames < 1 or self.history_skip_frames < 1:
+            raise ValueError("Depth frame count and history sampling interval must be positive")
+        if self.history_length < self.required_history_length:
+            raise ValueError(f"Depth history requires at least {self.required_history_length} frames")
         if self.delayed_frame_ranges != (0, 1):
             raise ValueError("Direct depth requires an inclusive per-episode delay of 0 or 1 frame")
         if self.position_error < 0.0 or self.angle_error_rad < 0.0:
@@ -256,7 +279,7 @@ def preprocess_depth(
     if raw_depth.ndim != 3 or raw_depth.shape[-2:] != (cfg.height, cfg.width):
         raise ValueError(f"raw_depth must have shape [B, {cfg.height}, {cfg.width}], got {tuple(raw_depth.shape)}")
     rp1_pufo = cfg.processing_profile == RP1_PUFO_PROFILE
-    maxcrop = cfg.processing_profile in {MAXCROP_PROFILE, RP1_PUFO_PROFILE}
+    maxcrop = cfg.processing_profile in {MAXCROP_PROFILE, RP1_PUFO_PROFILE, PROOF_CAMERA_PROFILE}
     if maxcrop:
         depth = torch.where(torch.isfinite(raw_depth) & (raw_depth >= 0), raw_depth,
                             torch.full_like(raw_depth, cfg.max_distance)).clamp(0, cfg.max_distance)
@@ -264,7 +287,7 @@ def preprocess_depth(
         depth = _sanitize_depth(raw_depth, cfg.max_distance)
     up, down, left, right = cfg.crop
     depth = depth[:, up : cfg.height - down, left : cfg.width - right]
-    if enable_noise and rp1_pufo:
+    if enable_noise and (rp1_pufo or cfg.noise_profile == RP1_PUFO_PROFILE):
         depth = _rp1_pufo_noise(depth)
     elif enable_noise and not maxcrop:
         depth = _apply_domain_randomization(depth)
@@ -275,7 +298,7 @@ def preprocess_depth(
 
 
 class DirectDepthRuntime:
-    """Maintain delayed 8-frame input in a 37-frame uint8 ring."""
+    """Maintain sampled, delayed depth observations in a configured uint8 ring."""
 
     output_dtype = torch.uint8
     bytes_per_value = torch.empty((), dtype=output_dtype).element_size()
@@ -317,15 +340,33 @@ class DirectDepthRuntime:
             dtype=self.output_dtype,
             device=self.device,
         )
+        self._processed_frame = torch.zeros(
+            (self.num_envs, cfg.output_height, cfg.output_width),
+            dtype=self.output_dtype,
+            device=self.device,
+        )
 
     @property
     def delay_frames(self) -> torch.Tensor:
         return self._delay_frames
 
-    def current_frame(self, sensor) -> torch.Tensor:
+    @property
+    def processed_frame(self) -> torch.Tensor:
+        """Latest sampled frame before history delay; reading never adds noise."""
+        return self._processed_frame
+
+    def current_frame(self, sensor, env_ids: torch.Tensor | None = None) -> torch.Tensor:
+        distances = sensor.data.distances
+        if env_ids is not None:
+            distances = distances[env_ids]
         metric_depth = raycast_ranges_to_image_plane(
-            sensor.data.distances, self.camera, invalid_to_max=self.cfg.processing_profile != "legacy_rp1")
-        return preprocess_depth(metric_depth, self.cfg, enable_noise=self.enable_noise)
+            distances, self.camera, invalid_to_max=self.cfg.processing_profile != "legacy_rp1")
+        frame = preprocess_depth(metric_depth, self.cfg, enable_noise=self.enable_noise)
+        if env_ids is None:
+            self._processed_frame.copy_(frame)
+        else:
+            self._processed_frame[env_ids] = frame
+        return frame
 
     def _sample_history(self, current_index: int) -> torch.Tensor:
         frame_indices = torch.remainder(
@@ -346,11 +387,15 @@ class DirectDepthRuntime:
         self._latest = self._sample_history(current_index)
         self._write_index = (current_index + 1) % self.cfg.history_length
 
-    def reset_from_sensor(self, sensor, env_ids: torch.Tensor) -> None:
+    def reset_from_sensor(
+        self, sensor, env_ids: torch.Tensor, *, reuse_current_frame: bool = False,
+    ) -> None:
         env_ids = torch.as_tensor(env_ids, device=self.device, dtype=torch.long).reshape(-1)
         if env_ids.numel() == 0:
             return
-        frame = self.current_frame(sensor)
+        if not reuse_current_frame:
+            self.current_frame(sensor, env_ids)
+        frame = self._processed_frame[env_ids]
         if self.fixed_delay_frames is None:
             self._delay_frames[env_ids] = torch.randint(
                 self.cfg.delayed_frame_ranges[0],
@@ -360,8 +405,8 @@ class DirectDepthRuntime:
             )
         else:
             self._delay_frames[env_ids] = self.fixed_delay_frames
-        self._history[env_ids] = frame[env_ids, None]
-        self._latest[env_ids] = frame[env_ids, None]
+        self._history[env_ids] = frame[:, None]
+        self._latest[env_ids] = frame[:, None]
         self._initialized[env_ids] = True
 
     def observation(self) -> torch.Tensor:

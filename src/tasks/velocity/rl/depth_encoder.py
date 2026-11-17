@@ -8,15 +8,19 @@ from torch import nn
 from rsl_rl.models.cnn_model import CNNModel
 
 class _FixedAdaptiveAvgPool2x4(nn.Module):
-    """ONNX-friendly adaptive 2x4 pooling for the fixed RP1 feature map."""
+    """ONNX-friendly adaptive 2x4 pooling, with bins fixed at construction."""
+
+    def __init__(self, height: int, width: int):
+        super().__init__()
+        # Match AdaptiveAvgPool2d: floor starts and ceil ends (bins can overlap).
+        self.row_bins = [(i * height // 2, ((i + 1) * height + 1) // 2) for i in range(2)]
+        self.col_bins = [(i * width // 4, ((i + 1) * width + 3) // 4) for i in range(4)]
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        rows = torch.stack((x[..., :5, :].mean(dim=-2),
-                            x[..., 4:9, :].mean(dim=-2)), dim=-2)
-        return torch.stack((rows[..., :4].mean(dim=-1),
-                            rows[..., 4:8].mean(dim=-1),
-                            rows[..., 8:12].mean(dim=-1),
-                            rows[..., 12:16].mean(dim=-1)), dim=-1)
+        rows = torch.stack([x[..., start:end, :].mean(dim=-2)
+                            for start, end in self.row_bins], dim=-2)
+        return torch.stack([rows[..., start:end].mean(dim=-1)
+                            for start, end in self.col_bins], dim=-1)
 
 
 class SharedFrameDepthEncoder(nn.Module):
@@ -26,11 +30,13 @@ class SharedFrameDepthEncoder(nn.Module):
     recurrent encoder at the user's request; no additional trainable layer.
     """
 
-    def __init__(self, *, channels: int = 8, height: int = 18, width: int = 32,
+    def __init__(self, *, channels: int = 2, height: int = 23, width: int = 44,
                  first_conv_stride: int = 1, frame_feature_dim: int = 256):
         super().__init__()
-        if (channels, height, width, first_conv_stride, frame_feature_dim) != (8,18,32,1,256):
-            raise ValueError("Pinned frame CNN requires 8x18x32, stride1, feature256")
+        if channels < 1 or height < 4 or width < 8:
+            raise ValueError("Depth encoder requires positive frames and images at least 4x8")
+        if (first_conv_stride, frame_feature_dim) != (1, 256):
+            raise ValueError("Shared frame CNN requires stride1 and feature256")
         self.channels = int(channels)
         self.height = int(height)
         self.width = int(width)
@@ -45,7 +51,7 @@ class SharedFrameDepthEncoder(nn.Module):
             nn.ReLU(),
             nn.Conv2d(32, 64, kernel_size=3, stride=1, padding=1),
             nn.ReLU(),
-            _FixedAdaptiveAvgPool2x4(),
+            _FixedAdaptiveAvgPool2x4((height + 1) // 2, (width + 1) // 2),
         )
         self.frame_projection = nn.Sequential(
             nn.Flatten(),
@@ -54,8 +60,9 @@ class SharedFrameDepthEncoder(nn.Module):
         )
 
     def forward(self, depth: torch.Tensor) -> torch.Tensor:
-        if depth.dim() != 4 or depth.size(1) != 8 or depth.size(2) != 18 or depth.size(3) != 32:
-            raise ValueError("Expected depth [B,8,18,32]")
+        if (depth.dim() != 4 or depth.size(1) != self.channels
+                or depth.size(2) != self.height or depth.size(3) != self.width):
+            raise ValueError("Expected depth [B,frames,height,width] matching the configured encoder")
         if depth.dtype == torch.uint8:
             depth = depth.float().div_(255.0)
         elif depth.is_floating_point():
@@ -73,5 +80,7 @@ class StairsDepthActor(CNNModel):
     """Use RSL's Actor, normalization and export with one shared frame encoder."""
 
     def __init__(self, obs, obs_groups, obs_set, output_dim, **kwargs):
+        frames, height, width = obs["depth_image"].shape[1:]
         super().__init__(obs, obs_groups, obs_set, output_dim,
-                         cnns={"depth_image": SharedFrameDepthEncoder()}, **kwargs)
+                         cnns={"depth_image": SharedFrameDepthEncoder(
+                             channels=frames, height=height, width=width)}, **kwargs)

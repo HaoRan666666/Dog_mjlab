@@ -7,7 +7,6 @@ from mjlab.viewer import ViserPlayViewer
 
 from src.perception.depth_observation import depth_image
 from src.perception.instinct_direct_depth import (
-  preprocess_depth,
   raycast_ranges_to_image_plane,
 )
 
@@ -21,7 +20,7 @@ def depth_snapshot(env, env_idx: int, frame_idx: int):
     invalid_to_max=True,
   )
   raw = (metric[0] / cfg.max_distance).clamp(0, 1).mul(255).round()
-  current = preprocess_depth(metric, cfg, enable_noise=False)[0]
+  current = env.depth_runtime.processed_frame[env_idx]
   # Read exactly the cached tensor returned to the Actor, including episode delay.
   actor = depth_image(env)[env_idx, frame_idx]
   delay = int(env.depth_runtime.delay_frames[env_idx].item())
@@ -52,6 +51,7 @@ class DepthImagePanel:
     self._env_idx = None
     self.dirty = True
     cfg = env.cfg.pb_depth
+    newest = cfg.num_output_frames - 1
     history_label = "Actor" if policy_uses_depth else "Camera"
     with server.gui.add_folder("Depth images"):
       self.show = server.gui.add_checkbox("Show images", initial_value=True)
@@ -60,17 +60,21 @@ class DepthImagePanel:
       server.gui.add_markdown(
         f"**Black:** 0 m. **White:** {cfg.max_distance:g} m or no valid hit. "
         "Fixed optical-Z scale; green outline marks the processed crop.\n\n"
-        "Current frames have no history delay. History frames are cached after "
-        "blur, quantization and delay. Pixels are enlarged without smoothing."
+        "Full depth is the clean raycast reference. The processed crop includes "
+        "configured noise, blur and quantization, before history delay. "
+        "History uses the same sampled frames. Pixels are enlarged without smoothing."
       )
       self.frame = server.gui.add_slider(
-        f"{history_label} frame (0 oldest, 7 newest)", min=0, max=7, step=1, initial_value=7,
+        f"{history_label} frame (0 oldest, {newest} newest)",
+        min=0, max=newest, step=1, initial_value=newest,
       )
       self.status = server.gui.add_markdown("")
       blank = np.zeros((144, 256, 3), dtype=np.uint8)
-      self.raw = server.gui.add_image(blank, label="Current full depth (64×36)", format="png")
-      self.current = server.gui.add_image(blank, label="Current processed crop (32×18)", format="png")
-      self.actor = server.gui.add_image(blank, label=f"{history_label} history frame (32×18)", format="png")
+      full_size = f"{cfg.height}×{cfg.width} H×W"
+      crop_size = f"{cfg.output_height}×{cfg.output_width} H×W"
+      self.raw = server.gui.add_image(blank, label=f"Current full depth ({full_size})", format="png")
+      self.current = server.gui.add_image(blank, label=f"Current processed crop ({crop_size})", format="png")
+      self.actor = server.gui.add_image(blank, label=f"{history_label} history frame ({crop_size})", format="png")
 
     @self.frame.on_update
     def _(_):
@@ -100,6 +104,7 @@ class DepthImagePanel:
     self.status.content = (
       f"**Environment:** {env_idx} · **Frame:** {frame_idx} · "
       f"**Delay:** {delay} step(s)\n\n"
+      f"**Image noise:** {cfg.noise_profile if self.env.depth_runtime.enable_noise else 'off'}\n\n"
       f"Nominal frame age: {age} control steps ({age * self.env.step_dt * 1000:.0f} ms). "
       "After reset, history is filled with the first frame."
     )
