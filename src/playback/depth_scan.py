@@ -4,12 +4,13 @@ import time
 
 import numpy as np
 import torch
-from mjlab.viewer import ViserPlayViewer
+
+from src.playback.depth_images import DepthViserViewer
 
 from src.perception.depth_camera import optical_rays_from_intrinsics
 
 
-class DepthScanViserViewer(ViserPlayViewer):
+class DepthScanViserViewer(DepthViserViewer):
   def setup(self):
     self._show_depth_scan = True
     camera = self.env.unwrapped.depth_runtime.camera

@@ -1,6 +1,7 @@
 """Existing Go2 stairs task with depth added only to the Actor's inputs."""
 
 from dataclasses import fields, replace
+from copy import deepcopy
 from mjlab.utils.lab_api.math import quat_from_matrix
 from mjlab.managers import ObservationGroupCfg, ObservationTermCfg
 from src.perception.depth_observation import DepthObservationEnvCfg, depth_image
@@ -19,8 +20,9 @@ def go2_depth_config():
   ))
 
 
-def unitree_go2_stairs_depth_env_cfg(play=False):
-  original = unitree_go2_stairs_env_cfg(play)
+def with_go2_depth_camera(original):
+  """Attach camera observations without changing the task's policy input groups."""
+  original = deepcopy(original)
   cfg = DepthObservationEnvCfg(
     **{f.name: getattr(original, f.name) for f in fields(original)},
     pb_depth=go2_depth_config(),
@@ -29,6 +31,11 @@ def unitree_go2_stairs_depth_env_cfg(play=False):
     terms={"image": ObservationTermCfg(func=depth_image)},
     concatenate_terms=True, enable_corruption=False,
   )
+  return cfg
+
+
+def unitree_go2_stairs_depth_env_cfg(play=False):
+  cfg = with_go2_depth_camera(unitree_go2_stairs_env_cfg(play))
   cfg.scene.num_envs = 1 if play else 16
   return cfg
 

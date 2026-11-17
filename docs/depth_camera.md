@@ -32,6 +32,27 @@ Play 可加 `--gamepad` 控制速度命令。旧无视觉 checkpoint 使用原 `
 
 相机参数由 `stairs_depth.py` 中的 `go2_depth_config()` 指定，训练配置保存在 `params/env.yaml` 的 `pb_depth` 字段。Play 使用任务配置；checkpoint 不自动恢复相机参数，修改配置后须保证训练与播放一致。
 
+## 实时深度图
+
+播放时添加 `--show-depth-images`，在 Viser 页面展开 **Depth images**：
+
+```bash
+# 使用已有无视觉楼梯策略行走，同时观察深度图
+uv run python scripts/play.py Unitree-Go2-Stairs \
+  --checkpoint-file pretrained/go2_stairs/2026-11-16_model_29999/model_29999.pt \
+  --num-envs 1 --viewer viser --no-export --show-depth-images
+
+# 无模型时检查相机；零动作仅用于预览
+uv run python scripts/play.py Unitree-Go2-Stairs-Depth \
+  --agent zero --num-envs 1 --viewer viser --show-depth-images
+```
+
+面板显示完整 64×36 光学 Z 深度图、处理后的当前 18×32 图像，以及 8 帧历史中的选定帧。灰度固定为 0 米黑、2.5 米白，无效命中也映射白色；绿色边框标记裁剪区域。图像按最近邻放大，显示刷新约 10 Hz，感知与控制频率不变。
+
+历史滑块 `0` 为最旧、`7` 为最新；面板同时显示当前环境、延迟与名义帧龄。reset 后历史由首帧填充。可暂停、单步或切换环境对照；勾选 `Show images` 控制显示，添加 `--show-depth-rays` 可同时显示三维扫描线。
+
+原 Flat/Rough/Stairs 任务开启显示时会自动附加相机，但仍加载原任务的策略与观测组，**图像不会输入无视觉模型**；此时面板显示 Camera history。深度任务显示 Actor history，直接读取返回给策略的缓存图像。图像面板只读，不推进传感器、历史或随机状态；仅支持 `--viewer viser` / `auto`。
+
 ## 第三视角检查扫描范围
 
 无需 checkpoint，直接使用零动作查看安装和扫描几何：
@@ -50,7 +71,7 @@ uv run python scripts/play.py Unitree-Go2-Stairs-Depth \
 
 线框是视野范围示意，会延伸到障碍物后方；判断是否穿透应看细射线的终点和命中圆点。只抽样**显示**，实际感知仍计算全部2304条射线。显示当前所选环境的即时扫描，Actor输入历史可能延迟一个控制步。
 
-在 `Depth scan → Show scan` 中开关显示；`Controls → Scene → Debug Viz → Enabled` 也须保持开启。默认启用显示调试，不必修改任务配置。`--show-depth-rays` 仅支持视觉任务和Viser；`--viewer auto` 配合该开关会选择Viser。
+在 `Depth scan → Show scan` 中开关显示；`Controls → Scene → Debug Viz → Enabled` 也须保持开启。默认启用显示调试，不必修改任务配置。`--show-depth-rays` 支持 Go2 任务和 Viser，原无视觉任务会自动附加仅用于查看的相机；`--viewer auto` 配合该开关会选择 Viser。
 
 实现位于 `src/playback/depth_scan.py`，读取P-BFM安装随机化后实际送入MuJoCo-Warp的世界射线，未修改上游感知代码、相机参数或PPO。检查时重点看橙色起点是否在机头、视野是否朝前下方、交点是否落在地面/台阶表面，以及绿色区域是否覆盖希望Actor看到的台阶。
 

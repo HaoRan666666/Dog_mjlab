@@ -10,6 +10,8 @@ import struct
 class LinuxGamepad:
   """Read Xbox-style sticks through /dev/input/js* without extra dependencies."""
 
+  help_text = "Physical gamepad controls velocity. Center sticks to stop."
+
   def __init__(self, device="/dev/input/js0", deadzone=0.12, axes=None,
                signs=(-1.0, -1.0, -1.0)):
     if not 0 <= deadzone < 1:

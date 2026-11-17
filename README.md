@@ -77,6 +77,10 @@ uv run python scripts/play.py Unitree-Go2-Stairs \
 
 导出文件用于推理，续训使用 `model_*.pt`。重复导出会覆盖同名文件；使用 `--no-export` 可跳过导出。Xbox 手柄连接到运行 Python 的电脑后，可添加 `--gamepad` 控制单环境。
 
+实时查看深度图：播放命令添加 `--show-depth-images --viewer viser`，展开 **Depth images** 面板。无视觉 Go2 模型也可附加相机进行观察，图像不会输入原策略；详见 [深度图说明](docs/depth_camera.md#实时深度图)。
+
+键盘控制：添加 `--keyboard`，点击本机弹出的 **Keyboard control** 窗口，按住 `W/S` 前后、`A/D` 横移、`Q/E` 转向；松键归零，空格停止，失焦归零。默认使用任务速度范围的 50%，可用 `--keyboard-speed-scale 1.0` 调整。支持单环境及两种 Viewer，与 `--gamepad` 互斥；需要运行 Python 的电脑有图形桌面和 Tk，浏览器按键不传回服务器。
+
 ## 保存与分享模型
 
 `logs/` 被 Git 忽略。建议只提交经过评估的模型到 `pretrained/`，同时保留配置并记录训练代码版本：

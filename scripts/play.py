@@ -3,6 +3,7 @@
 import os
 import json
 import sys
+import math
 from contextlib import nullcontext
 from dataclasses import asdict, dataclass, fields
 from pathlib import Path
@@ -36,6 +37,8 @@ class PlayConfig:
   viewer: Literal["auto", "native", "viser"] = "auto"
   show_depth_rays: bool = False
   """Show the depth camera's actual rays and crop in third-person Viser view."""
+  show_depth_images: bool = False
+  """Show full depth, processed crop and Actor history images in Viser."""
   no_terminations: bool = False
   """Disable all termination conditions when previewing a policy."""
   gamepad: bool = False
@@ -47,51 +50,68 @@ class PlayConfig:
   gamepad_axes: tuple[int, int, int] | None = None
   """Optional joystick axis indices for vx, vy, yaw (default: auto-detect)."""
   gamepad_signs: tuple[int, int, int] = (-1, -1, -1)
+  keyboard: bool = False
+  """Control velocity from a focused local keyboard window (WASD, Q/E, Space)."""
+  keyboard_speed_scale: float = 0.5
+  """Fraction of task velocity limits when holding a key."""
 
 
 def run_play(task_id: str, cfg: PlayConfig):
   from src.playback.gamepad import LinuxGamepad
+  from src.playback.keyboard import KeyboardController
 
-  controller = (
-    LinuxGamepad(cfg.gamepad_device, cfg.gamepad_deadzone,
-                 cfg.gamepad_axes, cfg.gamepad_signs)
-    if cfg.gamepad else nullcontext()
-  )
-  with controller as gamepad:
-    _run_play(task_id, cfg, gamepad)
+  if cfg.gamepad and cfg.keyboard:
+    raise ValueError("Choose either --gamepad or --keyboard.")
+  if cfg.gamepad or cfg.keyboard:
+    if cfg.num_envs not in (None, 1):
+      raise ValueError("Manual playback requires --num-envs 1.")
+    scale = cfg.keyboard_speed_scale if cfg.keyboard else cfg.gamepad_speed_scale
+    if not math.isfinite(scale) or scale <= 0:
+      raise ValueError("Control speed scale must be finite and greater than zero.")
+  if cfg.keyboard:
+    controller = KeyboardController()
+  elif cfg.gamepad:
+    controller = LinuxGamepad(cfg.gamepad_device, cfg.gamepad_deadzone,
+                             cfg.gamepad_axes, cfg.gamepad_signs)
+  else:
+    controller = nullcontext()
+  with controller as control:
+    _run_play(task_id, cfg, control)
 
 
-def _run_play(task_id: str, cfg: PlayConfig, gamepad):
+def _run_play(task_id: str, cfg: PlayConfig, controller):
   configure_torch_backends()
 
   device = cfg.device or ("cuda:0" if torch.cuda.is_available() else "cpu")
 
   env_cfg = load_env_cfg(task_id, play=True)
   agent_cfg = load_rl_cfg(task_id)
+  policy_uses_depth = "depth_image" in agent_cfg.obs_groups.get("actor", ())
 
-  if cfg.show_depth_rays:
+  show_depth = cfg.show_depth_rays or cfg.show_depth_images
+  if show_depth:
     from src.perception.depth_observation import DepthObservationEnvCfg
     if not isinstance(env_cfg, DepthObservationEnvCfg):
-      raise ValueError("--show-depth-rays requires a depth task such as Unitree-Go2-Stairs-Depth")
+      if task_id not in {"Unitree-Go2-Flat", "Unitree-Go2-Rough", "Unitree-Go2-Stairs"}:
+        raise ValueError("Depth visualization requires a Go2 task")
+      from src.tasks.velocity.config.go2.stairs_depth import with_go2_depth_camera
+      env_cfg = with_go2_depth_camera(env_cfg)
+      print("[INFO]: Depth camera enabled for viewing only; policy inputs are unchanged.")
     if cfg.viewer == "native":
-      raise ValueError("--show-depth-rays requires --viewer viser (or auto)")
+      raise ValueError("Depth visualization requires --viewer viser (or auto)")
 
-  if gamepad is not None:
+  if controller is not None:
     from mjlab.tasks.velocity.mdp import UniformVelocityCommandCfg
-    from src.playback.gamepad_command import GamepadVelocityCommandCfg
+    from src.playback.manual_command import ManualVelocityCommandCfg
 
     twist = env_cfg.commands.get("twist")
     if not isinstance(twist, UniformVelocityCommandCfg):
-      raise ValueError("Gamepad playback requires a uniform 'twist' velocity command.")
-    if cfg.num_envs not in (None, 1):
-      raise ValueError("Gamepad playback requires --num-envs 1.")
-    if cfg.gamepad_speed_scale <= 0:
-      raise ValueError("Gamepad speed scale must be greater than zero.")
+      raise ValueError("Manual playback requires a uniform 'twist' velocity command.")
     env_cfg.scene.num_envs = 1
-    env_cfg.commands["twist"] = GamepadVelocityCommandCfg(
+    env_cfg.commands["twist"] = ManualVelocityCommandCfg(
       **{field.name: getattr(twist, field.name) for field in fields(twist)},
-      gamepad=gamepad,
-      speed_scale=cfg.gamepad_speed_scale,
+      controller=controller,
+      speed_scale=cfg.keyboard_speed_scale if cfg.keyboard else cfg.gamepad_speed_scale,
     )
 
   DUMMY_MODE = cfg.agent in {"zero", "random"}
@@ -173,7 +193,7 @@ def _run_play(task_id: str, cfg: PlayConfig, gamepad):
       runner.export_policy_to_onnx(str(export_dir), filename="policy.onnx")
       metadata = get_base_metadata(env.unwrapped, log_dir.name)
       from src.perception.depth_observation import DepthObservationEnvCfg
-      if isinstance(env.unwrapped.cfg, DepthObservationEnvCfg):
+      if policy_uses_depth and isinstance(env.unwrapped.cfg, DepthObservationEnvCfg):
         metadata.update({
           "observation_names": ["obs", "depth_image"],
           "obs_input": "float32 [N,135]; original stairs actor observation order",
@@ -188,23 +208,37 @@ def _run_play(task_id: str, cfg: PlayConfig, gamepad):
   # Handle "auto" viewer selection.
   if cfg.viewer == "auto":
     has_display = bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
-    resolved_viewer = "native" if has_display and not cfg.show_depth_rays else "viser"
+    resolved_viewer = "native" if has_display and not show_depth else "viser"
     del has_display
   else:
     resolved_viewer = cfg.viewer
 
+  viewer_kwargs = {}
   if resolved_viewer == "native":
-    NativeMujocoViewer(env, policy).run()
+    viewer_cls = NativeMujocoViewer
   elif resolved_viewer == "viser":
-    if cfg.show_depth_rays:
-      from src.playback.depth_scan import DepthScanViserViewer
-      DepthScanViserViewer(env, policy).run()
+    if show_depth:
+      from src.playback.depth_images import DepthViserViewer
+      viewer_cls = DepthViserViewer
+      if cfg.show_depth_rays:
+        from src.playback.depth_scan import DepthScanViserViewer
+        viewer_cls = DepthScanViserViewer
+      viewer_kwargs.update(
+        show_depth_images=cfg.show_depth_images, policy_uses_depth=policy_uses_depth,
+      )
     else:
-      ViserPlayViewer(env, policy).run()
+      viewer_cls = ViserPlayViewer
   else:
     raise RuntimeError(f"Unsupported viewer backend: {resolved_viewer}")
 
-  env.close()
+  if cfg.keyboard:
+    from src.playback.keyboard import keyboard_viewer_class
+    viewer_cls = keyboard_viewer_class(viewer_cls)
+    viewer_kwargs["keyboard"] = controller
+  try:
+    viewer_cls(env, policy, **viewer_kwargs).run()
+  finally:
+    env.close()
 
 
 def main():
