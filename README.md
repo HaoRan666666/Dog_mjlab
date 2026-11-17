@@ -122,7 +122,7 @@ uv run python scripts/play.py Unitree-Go2-Stairs-Depth \
 - 公共奖励和环境：`src/tasks/velocity/`
 - 地形：`src/terrains/`
 - 深度相机：`src/perception/`
-- 地形预览：`uv run python scripts/visualize_terrain.py`
+- 任务地形预览：`uv run python scripts/visualize_terrain.py Unitree-Go2-Stairs`；加 `--play` 查看播放地形，加 `--seed 42` 指定随机种子。省略任务名浏览通用地形预设；预览使用当前代码配置，不读取历史训练日志。
 - [MJLab 迁移记录](docs/reports/MJLAB_1_4_MIGRATION_REPORT.md)
 
 参考 [Unitree RL MJLab](https://github.com/unitreerobotics/unitree_rl_mjlab)。深度模块来自 [RoboParty/P-BFM](https://github.com/Roboparty/P-BFM)，适用 [CC BY-NC 4.0](docs/third_party/P-BFM-LICENSE.txt)。更多命令参数使用 `--help` 查看。

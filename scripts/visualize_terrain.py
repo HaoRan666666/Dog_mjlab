@@ -1,15 +1,18 @@
 """Interactive terrain visualizer using Viser.
 
-Displays a 10-row grid of terrains with increasing difficulty.
-Configurations and parameters are dynamically loaded from mjlab.terrains.config.
+Without a task, displays editable MJLab presets in ten difficulty rows.
+With a task, previews its complete training or play terrain configuration.
 
 Run with:
   uv run python scripts/visualize_terrain.py
+  uv run python scripts/visualize_terrain.py Unitree-Go2-Stairs [--play]
 """
 
 from __future__ import annotations
 
+import argparse
 import dataclasses
+from copy import deepcopy
 import re
 import time
 from typing import Any, List, TypedDict
@@ -27,6 +30,7 @@ from mjlab.asset_zoo.robots import (
   get_yam_robot_cfg,
 )
 from mjlab.terrains.config import ALL_TERRAINS_CFG
+from mjlab.terrains.terrain_entity import TerrainEntity, TerrainEntityCfg
 from mjlab.terrains.terrain_generator import (
   TerrainGenerator,
   TerrainGeneratorCfg,
@@ -93,7 +97,36 @@ class _AppState(TypedDict):
   terrain_origins: np.ndarray | None
 
 
-def main():
+def build_task_terrain(
+  cfg: TerrainEntityCfg, seed: int,
+) -> tuple[mujoco.MjSpec, np.ndarray]:
+  """Build only terrain on CPU, preserving task geometry and curriculum settings."""
+  cfg = deepcopy(cfg)
+  cfg.num_envs = 1
+  if cfg.terrain_generator is not None:
+    cfg.terrain_generator.seed = seed
+  terrain = TerrainEntity(cfg, device="cpu")
+  origins = terrain.terrain_origins
+  return terrain.spec, (
+    np.zeros((1, 1, 3)) if origins is None else origins.cpu().numpy()
+  )
+
+
+def main(task: str | None = None, *, play: bool = False, seed: int | None = None):
+  task_terrain = None
+  task_label = ""
+  if task is not None:
+    import src.tasks  # noqa: F401
+    from mjlab.tasks.registry import load_env_cfg
+
+    task_terrain = load_env_cfg(task, play=play).scene.terrain
+    if task_terrain is None:
+      raise ValueError(f"Task {task!r} has no terrain")
+    task_label = f"{task} ({'play' if play else 'train'})"
+  generator_cfg = task_terrain.terrain_generator if task_terrain is not None else None
+  if seed is None:
+    seed = generator_cfg.seed if generator_cfg is not None else None
+    seed = 42 if seed is None else seed
   server = viser.ViserServer()
 
   # Load available terrains from config.
@@ -103,12 +136,14 @@ def main():
     if name != "hf_pyramid_slope_inv"
   }
   preset_names = ["All Terrains"] + list(available_presets.keys())
+  if task_terrain is not None:
+    preset_names = [task_label]
 
   # State management.
   state: _AppState = {
     "preset_name": preset_names[0],
     "robot_name": "None",
-    "seed": 42,
+    "seed": seed,
     "size": ALL_TERRAINS_CFG.size,
     "params": {},
     "rows": 10,
@@ -227,67 +262,70 @@ def main():
     nonlocal terrain_handle
     status_label.content = "**Status:** Generating terrain..."
 
-    if state["preset_name"] == "All Terrains":
-      # Create a copy with equal proportions to ensure all are shown once.
-      sub_terrains = {}
-      for name, cfg in available_presets.items():
-        new_cfg = dataclasses.replace(cfg, proportion=1.0)
-        sub_terrains[name] = new_cfg
-      num_cols = len(sub_terrains)
-      num_rows = state["rows"]
+    if task_terrain is not None:
+      spec, state["terrain_origins"] = build_task_terrain(task_terrain, state["seed"])
     else:
-      selected_instance = available_presets[state["preset_name"]]
-      terrain_type = type(selected_instance)
+      if state["preset_name"] == "All Terrains":
+        # Create a copy with equal proportions to ensure all are shown once.
+        sub_terrains = {}
+        for name, cfg in available_presets.items():
+          new_cfg = dataclasses.replace(cfg, proportion=1.0)
+          sub_terrains[name] = new_cfg
+        num_cols = len(sub_terrains)
+        num_rows = state["rows"]
+      else:
+        selected_instance = available_presets[state["preset_name"]]
+        terrain_type = type(selected_instance)
 
-      # Instantiate sub-terrain config with current GUI state.
-      sub_cfg_params = {}
-      for field in dataclasses.fields(terrain_type):
-        if field.name in ["proportion", "size", "flat_patch_sampling"]:
-          sub_cfg_params[field.name] = getattr(selected_instance, field.name)
-          continue
+        # Instantiate sub-terrain config with current GUI state.
+        sub_cfg_params = {}
+        for field in dataclasses.fields(terrain_type):
+          if field.name in ["proportion", "size", "flat_patch_sampling"]:
+            sub_cfg_params[field.name] = getattr(selected_instance, field.name)
+            continue
 
-        if "range" in field.name and isinstance(
-          getattr(selected_instance, field.name), (tuple, list)
-        ):
-          if field.name + "_min" in state["params"]:
-            sub_cfg_params[field.name] = (
-              state["params"][field.name + "_min"],
-              state["params"][field.name + "_max"],
-            )
+          if "range" in field.name and isinstance(
+            getattr(selected_instance, field.name), (tuple, list)
+          ):
+            if field.name + "_min" in state["params"]:
+              sub_cfg_params[field.name] = (
+                state["params"][field.name + "_min"],
+                state["params"][field.name + "_max"],
+              )
+            else:
+              sub_cfg_params[field.name] = getattr(selected_instance, field.name)
+          elif field.name in state["params"]:
+            sub_cfg_params[field.name] = state["params"][field.name]
           else:
             sub_cfg_params[field.name] = getattr(selected_instance, field.name)
-        elif field.name in state["params"]:
-          sub_cfg_params[field.name] = state["params"][field.name]
-        else:
-          sub_cfg_params[field.name] = getattr(selected_instance, field.name)
 
-      try:
-        sub_cfg = terrain_type(**sub_cfg_params)
-      except Exception as e:
-        print(f"Error creating config: {e}")
-        return
+        try:
+          sub_cfg = terrain_type(**sub_cfg_params)
+        except Exception as e:
+          print(f"Error creating config: {e}")
+          return
 
-      num_rows = state["rows"]
-      num_cols = state["cols"]
-      sub_terrains = {state["preset_name"]: sub_cfg}
+        num_rows = state["rows"]
+        num_cols = state["cols"]
+        sub_terrains = {state["preset_name"]: sub_cfg}
 
-    generator_cfg = TerrainGeneratorCfg(
-      seed=state["seed"],
-      size=state["size"],
-      num_rows=num_rows,
-      num_cols=num_cols,
-      curriculum=True,
-      difficulty_range=state["difficulty_range"],
-      sub_terrains=sub_terrains,
-      add_lights=True,
-    )
+      generator_cfg = TerrainGeneratorCfg(
+        seed=state["seed"],
+        size=state["size"],
+        num_rows=num_rows,
+        num_cols=num_cols,
+        curriculum=True,
+        difficulty_range=state["difficulty_range"],
+        sub_terrains=sub_terrains,
+        add_lights=True,
+      )
 
-    generator = TerrainGenerator(generator_cfg)
-    spec = mujoco.MjSpec()
-    generator.compile(spec)
+      generator = TerrainGenerator(generator_cfg)
+      spec = mujoco.MjSpec()
+      generator.compile(spec)
 
-    # Save terrain metadata for robot spawning.
-    state["terrain_origins"] = generator.terrain_origins
+      # Save terrain metadata for robot spawning.
+      state["terrain_origins"] = generator.terrain_origins
 
     status_label.content = "**Status:** Compiling MuJoCo model..."
     model = spec.compile()
@@ -335,6 +373,28 @@ def main():
     for control in param_controls:
       control.remove()
     param_controls.clear()
+
+    if task_terrain is not None:
+      with gui_params_folder:
+        if generator_cfg is None:
+          description = "Flat ground plane."
+        else:
+          cols = len(generator_cfg.sub_terrains) if generator_cfg.curriculum else generator_cfg.num_cols
+          mode = "curriculum" if generator_cfg.curriculum else "random"
+          types = ", ".join(
+            f"{name} ({cfg.proportion:g})"
+            for name, cfg in generator_cfg.sub_terrains.items()
+          )
+          description = (
+            f"{generator_cfg.num_rows} rows × {cols} columns; {mode}.\n\n"
+            f"Terrain weights: {types}."
+          )
+        param_controls.append(server.gui.add_markdown(
+          f"**{task_label}**\n\n{description}\n\n"
+          "Task configuration; seed changes only this preview. "
+          "Robots are static scale references, one per patch."
+        ))
+      return
 
     if state["preset_name"] == "All Terrains":
       with gui_params_folder:
@@ -484,7 +544,8 @@ def main():
   # Global Controls.
   with server.gui.add_folder("Global Settings"):
     preset_select = server.gui.add_dropdown(
-      "Preset", options=preset_names, initial_value=state["preset_name"]
+      "Preset", options=preset_names, initial_value=state["preset_name"],
+      disabled=task_terrain is not None,
     )
 
     @preset_select.on_update
@@ -537,4 +598,17 @@ def main():
 
 
 if __name__ == "__main__":
-  main()
+  import src.tasks  # noqa: F401
+  from mjlab.tasks.registry import list_tasks
+
+  parser = argparse.ArgumentParser(description=__doc__)
+  parser.add_argument(
+    "task", nargs="?", choices=[task for task in list_tasks() if task.startswith("Unitree-")],
+    help="Task to preview (default: generic presets)",
+  )
+  parser.add_argument("--play", action="store_true", help="Use task play terrain instead of training terrain")
+  parser.add_argument("--seed", type=int, help="Terrain seed (default: task terrain seed, or 42)")
+  args = parser.parse_args()
+  if args.play and args.task is None:
+    parser.error("--play requires a task")
+  main(args.task, play=args.play, seed=args.seed)
