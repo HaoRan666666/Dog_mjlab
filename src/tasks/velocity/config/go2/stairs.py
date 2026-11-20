@@ -19,7 +19,7 @@ def unitree_go2_stairs_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
   # Stairs require flexible foothold timing instead of a fixed trot phase.
   cfg.rewards.pop("foot_gait")
   cfg.rewards.pop("foot_clearance")
-  cfg.rewards["body_orientation_l2"].weight = -0.1
+  cfg.rewards["body_orientation_l2"].weight = -0.3
   # Allow climbing motion with less vertical, action-rate, and posture pressure.
   cfg.rewards["track_linear_velocity"].params["vertical_velocity_weight"] = 0.5
   cfg.rewards["action_rate_l2"].weight = -0.03

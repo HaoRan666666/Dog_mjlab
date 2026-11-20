@@ -8,7 +8,7 @@ obs_groups:
   - critic
 save_interval: 500
 experiment_name: go2_stairs
-run_name: stairs_adaptive
+run_name: stairs_orientation_03
 logger: tensorboard
 wandb_project: mjlab
 wandb_tags: !!python/tuple []

@@ -8,11 +8,23 @@
 - NVIDIA GPU（CUDA 12.8 驱动）或 CPU 短时验证
 
 ```bash
-uv sync
-uv run python scripts/list_envs.py
+uv sync --locked
+./scripts/run_python.sh scripts/list_envs.py
 ```
 
-`uv run` 会使用项目的 `.venv`，不需要手动激活环境。
+在项目根目录安装。启动脚本直接使用 uv 创建的 `.venv/bin/python`，无需激活环境，也不会自动安装或同步依赖。依赖变更后显式运行 `uv sync --locked`。
+
+- `run_train.sh` / `run_play.sh`：分别启动原有训练和播放入口，所有参数原样转发。
+- `scripts/run_python.sh`：公共环境启动器，也可运行其他 Python 脚本或 `-m` 模块。
+- 可从任意工作目录用脚本路径启动；相对 checkpoint、日志等路径统一以项目根目录解析。
+- 缺少 `.venv` 或必要 CUDA 库时给出错误，不会回退到系统 Python。
+
+```bash
+./run_train.sh Unitree-Go2-Stairs-Depth --help
+./run_play.sh Unitree-Go2-Stairs-Depth --help
+```
+
+原有 Python 入口保留，例如在干净环境中仍可运行 `uv run --no-sync python scripts/train.py Unitree-Go2-Flat`；日常使用以下 Shell 启动方式以隔离环境。
 
 ## 训练
 
@@ -24,12 +36,12 @@ uv run python scripts/list_envs.py
 | `Unitree-Go2-Stairs-Depth` | 深度视觉楼梯 | `go2_stairs_depth` |
 
 ```bash
-uv run python scripts/train.py Unitree-Go2-Flat --agent.run-name flat
-uv run python scripts/train.py Unitree-Go2-Rough --agent.run-name rough
-uv run python scripts/train.py Unitree-Go2-Stairs --agent.run-name stairs
+./run_train.sh Unitree-Go2-Flat --agent.run-name flat
+./run_train.sh Unitree-Go2-Rough --agent.run-name rough
+./run_train.sh Unitree-Go2-Stairs --agent.run-name stairs
 
 # 深度视觉任务
-uv run python scripts/train.py Unitree-Go2-Stairs-Depth \
+./run_train.sh Unitree-Go2-Stairs-Depth \
   --env.scene.num-envs 16 --agent.run-name stairs_depth
 
 ```
@@ -48,13 +60,13 @@ logs/rsl_rl/<experiment>/<run>/
 默认每 500 次迭代保存一次，并在训练结束时保存。查看日志：
 
 ```bash
-uv run tensorboard --logdir logs/rsl_rl
+./scripts/run_python.sh -m tensorboard.main --logdir logs/rsl_rl
 ```
 
 续训示例：
 
 ```bash
-uv run python scripts/train.py Unitree-Go2-Rough \
+./run_train.sh Unitree-Go2-Rough \
   --agent.resume True \
   --agent.load-run '<run>' \
   --agent.load-checkpoint 'model_500.pt'
@@ -65,7 +77,7 @@ uv run python scripts/train.py Unitree-Go2-Rough \
 任务和配置须与训练时兼容；将 `<run>` 和模型文件名替换为实际值。`--viewer viser` 使用浏览器查看，`--viewer native` 使用桌面窗口。
 
 ```bash
-uv run python scripts/play.py Unitree-Go2-Stairs \
+./run_play.sh Unitree-Go2-Stairs \
   --checkpoint-file 'logs/rsl_rl/go2_stairs/<run>/model_29999.pt' \
   --num-envs 1 --viewer viser
 ```
@@ -77,9 +89,46 @@ uv run python scripts/play.py Unitree-Go2-Stairs \
 
 导出文件用于推理，续训使用 `model_*.pt`。重复导出会覆盖同名文件；使用 `--no-export` 可跳过导出。Xbox 手柄连接到运行 Python 的电脑后，可添加 `--gamepad` 控制单环境。
 
+播放已训练的视觉策略并实时查看深度图（替换 `<run>` 和 checkpoint 文件名）：
+
+```bash
+./run_play.sh Unitree-Go2-Stairs-Depth \
+  --checkpoint-file 'logs/rsl_rl/go2_stairs_depth/<run>/model_29999.pt' \
+  --num-envs 1 --viewer viser --no-export --show-depth-images --show-depth-rays
+```
+
 实时查看深度图：播放命令添加 `--show-depth-images --viewer viser`，展开 **Depth images** 面板。无视觉 Go2 模型也可附加相机进行观察，图像不会输入原策略；详见 [深度图说明](docs/depth_camera.md#实时深度图)。
 
 键盘控制：添加 `--keyboard`，点击本机弹出的 **Keyboard control** 窗口，按住 `W/S` 前后、`A/D` 横移、`Q/E` 转向；松键归零，空格停止，失焦归零。默认使用任务速度范围的 50%，可用 `--keyboard-speed-scale 1.0` 调整。支持单环境及两种 Viewer，与 `--gamepad` 互斥；需要运行 Python 的电脑有图形桌面和 Tk，浏览器按键不传回服务器。
+
+## GPUFree / 云端部署
+
+需要支持 CUDA 12.8 的 NVIDIA 驱动；不需要启动镜像预装的 Isaac Lab、Isaac Sim 或 ROS2。上传/克隆项目后，在项目根目录首次安装依赖。以下子 Shell 避免继承 Python/动态库配置，并强制 uv 安装到当前项目 `.venv`，退出后不改变原终端环境：
+
+```bash
+(
+  unset VIRTUAL_ENV PYTHONHOME PYTHONPATH PYTHONUSERBASE
+  unset LD_LIBRARY_PATH LD_PRELOAD LD_AUDIT CUDA_HOME CUDA_PATH LIBRARY_PATH
+  export UV_PROJECT_ENVIRONMENT="$PWD/.venv"
+  uv sync --locked
+)
+
+# 最小训练检查；正式训练按需设置环境数和迭代数
+./run_train.sh Unitree-Go2-Stairs-Depth \
+  --env.scene.num-envs 16 --agent.max-iterations 2 --agent.run-name cloud_smoke
+```
+
+启动器清理继承的虚拟环境、Python 和 CUDA 工具链路径，重建 `PATH` 为项目 `.venv/bin` 和标准系统目录；动态发现 Python 的 site-packages，将 `torch/lib`、`nvidia/cuda_nvrtc/lib` 放在 `LD_LIBRARY_PATH` 首位，并包含其余 NVIDIA wheel 库。这同时解决 `libtorch_cuda_linalg.so` 和 `libnvrtc-builtins.so.12.8` 的加载问题，不硬编码 Python/CUDA 版本。仅影响当前启动进程及其子进程，不修改系统或 Isaac Lab 环境。
+
+驱动使用系统动态加载器和存在的 `/usr/local/nvidia/lib{,64}` 容器目录。特殊驱动/NCCL 安装可显式设置 `DOG_MJLAB_EXTRA_LIBRARY_PATH=/your/driver/lib`，追加在项目库之后；不要把 Isaac 的整段库路径传入。`CUDA_VISIBLE_DEVICES`、`NVIDIA_VISIBLE_DEVICES`、NCCL、显示及 MuJoCo 后端设置保留，GPU 选择仍由原 Python 入口处理。
+
+云端播放使用上面的 `--viewer viser` 命令，通过 GPUFree 端口映射访问输出的服务地址，或在本地建立 SSH 隧道：
+
+```bash
+ssh -N -L 8080:127.0.0.1:8080 -p <SSH端口> <用户>@<云端主机>
+```
+
+浏览器打开 `http://localhost:8080`（以实际服务端口为准）。无桌面服务器不要添加 `--keyboard` 或选择 `--viewer native`；键盘窗口需要服务器本机图形桌面。按 `Ctrl+C` 停止训练或播放。遇到缺库请先按错误提示修复项目依赖，无需修改系统库或 Isaac Lab 安装。
 
 ## 保存与分享模型
 
@@ -118,7 +167,7 @@ Critic 仍使用原楼梯任务的 777 维观测；训练使用原生 RSL-RL PPO
 深度任务播放时，使用对应任务名与 checkpoint；检查相机视野无需模型：
 
 ```bash
-uv run python scripts/play.py Unitree-Go2-Stairs-Depth \
+./run_play.sh Unitree-Go2-Stairs-Depth \
   --agent zero --num-envs 1 --viewer viser --show-depth-rays
 ```
 
@@ -128,7 +177,7 @@ uv run python scripts/play.py Unitree-Go2-Stairs-Depth \
 - 公共奖励和环境：`src/tasks/velocity/`
 - 地形：`src/terrains/`
 - 深度相机：`src/perception/`
-- 任务地形预览：`uv run python scripts/visualize_terrain.py Unitree-Go2-Stairs`；加 `--play` 查看播放地形，加 `--seed 42` 指定随机种子。省略任务名浏览通用地形预设；预览使用当前代码配置，不读取历史训练日志。
+- 任务地形预览：`./scripts/run_python.sh scripts/visualize_terrain.py Unitree-Go2-Stairs`；加 `--play` 查看播放地形，加 `--seed 42` 指定随机种子。省略任务名浏览通用地形预设；预览使用当前代码配置，不读取历史训练日志。
 - [MJLab 迁移记录](docs/reports/MJLAB_1_4_MIGRATION_REPORT.md)
 
 参考 [Unitree RL MJLab](https://github.com/unitreerobotics/unitree_rl_mjlab)。深度模块来自 [RoboParty/P-BFM](https://github.com/Roboparty/P-BFM)，适用 [CC BY-NC 4.0](docs/third_party/P-BFM-LICENSE.txt)。更多命令参数使用 `--help` 查看。

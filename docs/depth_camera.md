@@ -39,7 +39,7 @@ Play 可加 `--gamepad` 控制速度命令。旧无视觉 checkpoint 使用原 `
 ```bash
 # 使用已有无视觉楼梯策略行走，同时观察深度图
 uv run python scripts/play.py Unitree-Go2-Stairs \
-  --checkpoint-file pretrained/go2_stairs/2026-11-16_model_29999/model_29999.pt \
+  --checkpoint-file pretrained/go2_stairs/2026-11-18_model_29999/model_29999.pt \
   --num-envs 1 --viewer viser --no-export --show-depth-images
 
 # 无模型时检查相机；零动作仅用于预览

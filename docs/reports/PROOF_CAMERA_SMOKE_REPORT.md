@@ -25,7 +25,7 @@
 
 ## 冒烟结果
 
-- 5项单元测试通过：裁剪/无效像素、缓存容量、两种延迟下多次环形回绕及部分reset、池化数值/梯度、编码器归一化/时间顺序/反向传播/TorchScript。
+- 修改完成时，5项单元测试通过（测试代码现已按要求删除）：裁剪/无效像素、缓存容量、两种延迟下多次环形回绕及部分reset、池化数值/梯度、编码器归一化/时间顺序/反向传播/TorchScript。
 - RTX 4070 Laptop GPU（8 GiB），16环境，2次PPO更新，每次24步，共768个环境步。保持5个学习epoch、4个mini-batch及原训练参数。
 - Actor观测 `[16,135]`，Critic `[16,777]`，深度 `uint8 [16,2,23,44]`，缓存 `[16,7,23,44]`，编码输出 `[16,512]`。
 - 两次value loss约0.02281、0.00769；全部损失和Actor参数有限。17组Actor参数发生更新，包含CNN。成功保存 `model_1.pt`。
@@ -49,7 +49,6 @@ PyTorch统计不包含全部Warp、MuJoCo和CUDA上下文内存；528 MiB是进�
 ## 复现与产物
 
 ```bash
-uv run python -m unittest discover -s tests -p 'test_depth_contract.py' -v
 uv run python scripts/train.py Unitree-Go2-Stairs-Depth \
   --env.scene.num-envs 16 --agent.max-iterations 2 --agent.run-name proof_camera_smoke
 uv run python scripts/play.py Unitree-Go2-Stairs-Depth \
@@ -57,6 +56,6 @@ uv run python scripts/play.py Unitree-Go2-Stairs-Depth \
   --num-envs 1 --viewer viser --show-depth-images --show-depth-rays
 ```
 
-本次产物位于 `logs/rsl_rl/go2_stairs_depth/proof_camera_smoke_verified/`，包含checkpoint、配置快照、TensorBoard日志、`smoke_metrics.json`、`play_smoke_metrics.json`、`exported/`以及实际使用的验证脚本和控制台日志。该目录被Git忽略。普通Play命令持续运行，Ctrl+C退出；本次验证脚本限制12步并自动停止。
+本次产物位于 `logs/rsl_rl/go2_stairs_depth/proof_camera_smoke_verified/`，包含checkpoint、配置快照、TensorBoard日志、`smoke_metrics.json`、`play_smoke_metrics.json`、`exported/`以及控制台日志（验证脚本现已删除）。该目录被Git忽略。普通Play命令持续运行，Ctrl+C退出；本次验证脚本限制12步并自动停止。
 
 旧8帧视觉checkpoint的Actor输入层不兼容，需要重新训练；无视觉checkpoint仍使用原任务播放。上述结果验证接口和短时训练可运行，不证明长期收敛或爬阶成功率。
