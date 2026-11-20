@@ -1,6 +1,6 @@
 # Go2 深度观测
 
-`Unitree-Go2-Stairs-Depth` 自动启用深度相机，将深度历史经逐帧共享 CNN 接入 Actor。Critic 保留原观测，训练继续使用 RSL-RL PPO，不使用 GRU。原 Flat、Rough、Stairs 任务继续使用无相机的原生环境。
+`Unitree-Go2-Stairs-Depth` 自动启用深度相机，将深度历史经逐帧共享 CNN 和 P-BFM GRU 接入 Actor。Critic 保留原观测，训练继续使用 RSL-RL PPO。原 Flat、Rough、Stairs 任务继续使用无相机的原生环境。
 
 ## 代码组织
 
@@ -28,7 +28,7 @@ uv run python scripts/play.py Unitree-Go2-Stairs-Depth \
   --num-envs 1 --viewer viser --no-export
 ```
 
-Play 可加 `--gamepad` 控制速度命令。旧无视觉 checkpoint 使用原 `Unitree-Go2-Stairs` 播放，不可直接加载到视觉任务。当前采用 2 帧、23×44（H×W）深度输入；旧 8 帧视觉 checkpoint 的 Actor 输入层尺寸不兼容，需重新训练。
+Play 可加 `--gamepad` 控制速度命令。旧无视觉 checkpoint 使用原 `Unitree-Go2-Stairs` 播放，不可直接加载到视觉任务。当前采用 2 帧、23×44（H×W）深度输入；旧视觉 checkpoint（8 帧或 2 帧直接拼接）与 GRU Actor 不兼容，需重新训练。
 
 相机参数由 `stairs_depth.py` 中的 `go2_depth_config()` 指定，训练配置保存在 `params/env.yaml` 的 `pb_depth` 字段。Play 使用任务配置；checkpoint 不自动恢复相机参数，修改配置后须保证训练与播放一致。
 
@@ -82,7 +82,7 @@ uv run python scripts/play.py Unitree-Go2-Stairs-Depth \
 - 处理：`optical_z_proof_crop2_v1`，四周各裁2像素，得到23×44（H×W）。保持原 RP1 噪声及归一化；无效深度先映射为最远 2.5 米，加噪后进行 3×3 Gaussian 模糊、0～2.5 米归一化和 uint8 量化。
 - 历史：7 帧缓存，采样2帧，年龄 `[5,0]`（采样间隔仍为5步/100 ms），旧到新；每回合随机0/1控制步延迟。对应环境 reset 时用新帧填满历史。
 - 安装随机化：每回合位置±1厘米，camera_link坐标系 RPY ±[2,10,2]°。
-- Actor 图像观测：`obs["depth_image"]` 为 uint8 `[N,2,23,44]`；编码器转float/255，逐帧输出256维后拼接512维，与原135维本体观测融合为647维。Critic仍为777维。
+- Actor 图像观测：`obs["depth_image"]` 为 uint8 `[N,2,23,44]`；编码器转float/255，逐帧输出256维，GRU 按旧到新处理两帧，取最后的256维隐藏状态，与原135维本体观测融合为391维。每组输入从零隐藏状态开始。Critic仍为777维。
 
 环境在官方最终 forward/sense 后读出深度，不添加物理步；返回观测持有独立副本，后续部分 reset 不会改写已返回样本。
 
@@ -99,7 +99,7 @@ uv run python scripts/play.py Unitree-Go2-Stairs-Depth \
 
 后三项各使用一次 batch 级随机门控，与 RP1 相同。随后进行现有模糊和量化，因此点噪声会被平滑，不一定表现为明显的黑白点。噪声现在作用于23×44（H×W）裁剪图，噪声参数、3×3/σ=1模糊和0～2.5米归一化均保持原设置。
 
-`pb_depth.noise_profile` 记录为 `rp1_pufo`，`depth_noise` 记录启用状态。关闭噪声进行对比：训练命令加 `--env.depth-noise False`，播放命令加 `--no-depth-noise`。已运行的进程须重启生效。本次图像/历史规格变更后，旧8帧视觉 checkpoint 不可直接加载；对比无噪声效果时关闭噪声。无视觉策略不接收这些图像。
+`pb_depth.noise_profile` 记录为 `rp1_pufo`，`depth_noise` 记录启用状态。关闭噪声进行对比：训练命令加 `--env.depth-noise False`，播放命令加 `--no-depth-noise`。已运行的进程须重启生效。本次图像/历史规格变更后，旧视觉 checkpoint 不可直接加载；对比无噪声效果时关闭噪声。无视觉策略不接收这些图像。
 
 ## 导出接口
 
@@ -115,4 +115,4 @@ Play 默认导出 TorchScript、ONNX 和 `depth_contract.json`。ONNX 输入为 
 
 两个感知模块来自 [RoboParty/P-BFM](https://github.com/Roboparty/P-BFM/tree/2aa985ac50162e446532d1e7231f81902c221e49)，固定提交 `2aa985ac50162e446532d1e7231f81902c221e49`。相机几何实现与 RP1 噪声函数保持原样；深度处理模块增加了可独立选择的噪声配置、当前帧缓存和选择性 reset，避免显示或自动 reset 重复采样。许可为 **CC BY-NC 4.0**，见 [完整许可证](third_party/P-BFM-LICENSE.txt)。Go2 配置及 MJLab 环境连接在源文件外完成。
 
-没有复制 RealSense 硬件采集、G1 状态同步或深度到地形网格的模块。CNN 位于任务的 RL 目录；保留 P-BFM 逐帧共享结构，按用户要求不使用其 GRU。PPO 适配不等于完整复现 P-BFM 训练算法。具体差异和验证边界见 [视觉移植报告](reports/PBFM_DEPTH_REPRODUCTION_REPORT.md)。
+没有复制 RealSense 硬件采集、G1 状态同步或深度到地形网格的模块。共享 CNN 和 GRU 位于任务的 RL 目录。PPO 适配不等于完整复现 P-BFM 训练算法。具体差异和验证边界见 [视觉移植报告](reports/PBFM_DEPTH_REPRODUCTION_REPORT.md)。

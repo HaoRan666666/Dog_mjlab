@@ -154,15 +154,15 @@ git push origin HEAD
 27x48 射线深度
   -> 光学 Z、四周各裁 2 像素得到 23x44、RP1 噪声、模糊和 uint8 量化
   -> 7 帧缓存，采样 2 帧 [5,0]，沿用每回合 0/1 步延迟
-  -> 共享单帧 CNN，每帧 256 维，拼接为 512 维
-  -> 与 135 维本体观测合并为 647 维，输入 Actor MLP
+  -> 共享单帧 CNN，每帧 256 维，由 P-BFM GRU 按旧到新聚合为 256 维
+  -> 与 135 维本体观测合并为 391 维，输入 Actor MLP
 ```
 
-Critic 仍使用原楼梯任务的 777 维观测；训练使用原生 RSL-RL PPO，不使用 GRU 或辅助损失。相机安装、预处理和输入约定见 [深度相机说明](docs/depth_camera.md)，实现位于 `src/perception/` 和 `src/tasks/velocity/rl/depth_encoder.py`。
+Critic 仍使用原楼梯任务的 777 维观测；训练使用 RSL-RL PPO。GRU 每组深度图从零隐藏状态开始。相机安装、预处理和输入约定见 [深度相机说明](docs/depth_camera.md)，实现位于 `src/perception/` 和 `src/tasks/velocity/rl/depth_encoder.py`。
 
 深度观测为 `uint8 [N,2,23,44]`，导出模型使用归一化的 `float32 [N,2,23,44]`。采样间隔仍为 5 个控制步（100 ms），奖励、地形、噪声、安装随机化和 PPO 配置保持不变。
 
-旧 8 帧视觉 checkpoint 与新 Actor 输入不兼容，需重新训练；已有无视觉 checkpoint 仍可用原任务播放并旁路查看新相机。验证结果见 [相机规格冒烟报告](docs/reports/PROOF_CAMERA_SMOKE_REPORT.md)，短时测试不代表长期爬阶效果。
+旧视觉 checkpoint（8 帧或 2 帧直接拼接）与 GRU Actor 不兼容，需重新训练；已有无视觉 checkpoint 仍可用原任务播放并旁路查看相机。相机规格的历史验证见 [相机规格冒烟报告](docs/reports/PROOF_CAMERA_SMOKE_REPORT.md)。
 
 深度任务播放时，使用对应任务名与 checkpoint；检查相机视野无需模型：
 

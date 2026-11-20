@@ -1,7 +1,7 @@
 # Adapted from RoboParty/P-BFM, commit 2aa985ac50162e446532d1e7231f81902c221e49.
 # SPDX-License-Identifier: CC-BY-NC-4.0
 # See docs/third_party/P-BFM-LICENSE.txt and docs/reports/PBFM_DEPTH_REPRODUCTION_REPORT.md.
-# Source: agents/nn_models.py
+# Source: pbfm/agents/nn_models.py
 from __future__ import annotations
 import torch
 from torch import nn
@@ -24,11 +24,7 @@ class _FixedAdaptiveAvgPool2x4(nn.Module):
 
 
 class SharedFrameDepthEncoder(nn.Module):
-    """Shared per-frame CNN; concatenate features oldest to newest, without GRU.
-
-    The frame CNN/projection follow P-BFM. Temporal concatenation replaces its
-    recurrent encoder at the user's request; no additional trainable layer.
-    """
+    """Encode frames with a shared CNN, then aggregate them with P-BFM's GRU."""
 
     def __init__(self, *, channels: int = 2, height: int = 23, width: int = 44,
                  first_conv_stride: int = 1, frame_feature_dim: int = 256):
@@ -42,7 +38,7 @@ class SharedFrameDepthEncoder(nn.Module):
         self.width = int(width)
         self.first_conv_stride = first_conv_stride
         self.frame_feature_dim = frame_feature_dim
-        self.output_dim = self.channels * self.frame_feature_dim
+        self.output_dim = 256
         self.output_channels = None
         self.frame_cnn = nn.Sequential(
             nn.Conv2d(1, 16, kernel_size=3, stride=first_conv_stride, padding=1),
@@ -58,6 +54,7 @@ class SharedFrameDepthEncoder(nn.Module):
             nn.Linear(64 * 2 * 4, frame_feature_dim),
             nn.ReLU(),
         )
+        self.gru = nn.GRU(input_size=frame_feature_dim, hidden_size=self.output_dim, batch_first=True)
 
     def forward(self, depth: torch.Tensor) -> torch.Tensor:
         if (depth.dim() != 4 or depth.size(1) != self.channels
@@ -73,7 +70,10 @@ class SharedFrameDepthEncoder(nn.Module):
         frame_features = self.frame_projection(
             self.frame_cnn(depth.reshape(batch * frames, 1, self.height, self.width))
         )
-        return frame_features.reshape(batch, self.output_dim)
+        sequence = frame_features.reshape(batch, frames, self.frame_feature_dim)
+        # Each observation contains a complete oldest-to-newest depth stack.
+        _, hidden = self.gru(sequence)
+        return hidden[-1]
 
 
 class StairsDepthActor(CNNModel):

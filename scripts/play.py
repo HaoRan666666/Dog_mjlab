@@ -205,7 +205,7 @@ def _run_play(task_id: str, cfg: PlayConfig, controller):
           "observation_names": ["obs", "depth_image"],
           "obs_input": "float32 [N,135]; original stairs actor observation order",
           "depth_input": f"float32 [N,{frames},{height},{width}] normalized [0,1]; uint8 /255 before exported graph",
-          "depth_encoder": "shared CNN per frame; concatenate oldest to newest; no GRU",
+          "depth_encoder": "shared CNN per frame; GRU oldest to newest; final 256-D hidden state; zero initial state per stack",
           "depth_config": json.dumps(asdict(depth_cfg)),
           "depth_noise_enabled": str(env.unwrapped.cfg.depth_noise).lower(),
         })
