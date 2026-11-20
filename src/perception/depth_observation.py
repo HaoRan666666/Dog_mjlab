@@ -15,8 +15,6 @@ class DepthObservationEnvCfg(ManagerBasedRlEnvCfg):
   pb_depth: DirectDepthConfig
   depth_noise: bool = True
   """Apply the configured image noise during training and playback."""
-  zero_depth_input: bool = False
-  """Feed zero images to the policy while continuing the camera pipeline."""
 
 
 def depth_image(env):
@@ -69,8 +67,7 @@ class DepthObservationEnv(ManagerBasedRlEnv):
         self.depth_sensor, reset_ids, reuse_current_frame=advance,
       )
     # A later partial reset must never mutate an already returned rollout sample.
-    history = self.depth_runtime.observation()
-    self._depth_obs = torch.zeros_like(history) if self.cfg.zero_depth_input else history.clone()
+    self._depth_obs = self.depth_runtime.observation().clone()
 
   def reset(self, *, seed=None, env_ids=None, options=None):
     obs, extras = super().reset(seed=seed, env_ids=env_ids, options=options)
