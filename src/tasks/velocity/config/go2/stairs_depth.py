@@ -46,11 +46,14 @@ def with_go2_depth_camera(original):
 def unitree_go2_stairs_depth_env_cfg(play=False):
   cfg = with_go2_depth_camera(unitree_go2_stairs_env_cfg(play))
   cfg.scene.num_envs = 1 if play else 16
+  if not play:
+    cfg.curriculum["terrain_levels"].params["diagnostics"] = True
   return cfg
 
 
 def unitree_go2_stairs_depth_runner_cfg():
   cfg = unitree_go2_ppo_runner_cfg("go2_stairs_depth")
   cfg.actor.class_name = "src.tasks.velocity.rl.depth_encoder:StairsDepthActor"
+  cfg.algorithm.class_name = "src.tasks.velocity.rl.depth_ppo:StairsDepthPPO"
   cfg.obs_groups = {"actor": ("actor", "depth_image"), "critic": ("critic",)}
   return cfg

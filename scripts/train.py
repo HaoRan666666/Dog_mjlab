@@ -28,6 +28,7 @@ class TrainConfig:
   video_length: int = 200
   video_interval: int = 2000
   enable_nan_guard: bool = False
+  fixed_terrain_level: int | None = None
   torchrunx_log_dir: str | None = None
   gpu_ids: list[int] | Literal["all"] | None = field(default_factory=lambda: [0])
 
@@ -67,6 +68,15 @@ def run_train(task_id: str, cfg: TrainConfig, log_dir: Path) -> None:
 
   if rank == 0:
     print(f"[INFO] Logging experiment in directory: {log_dir}")
+
+  if cfg.fixed_terrain_level is not None:
+    terrain_cfg = cfg.env.scene.terrain
+    terrain_term = cfg.env.curriculum.get("terrain_levels")
+    if terrain_cfg is None or terrain_cfg.terrain_generator is None or terrain_term is None:
+      raise ValueError("--fixed-terrain-level requires generated terrain with a terrain curriculum.")
+    if not 0 <= cfg.fixed_terrain_level < terrain_cfg.terrain_generator.num_rows:
+      raise ValueError("--fixed-terrain-level must be a valid zero-based terrain row.")
+    terrain_term.params["fixed_level"] = cfg.fixed_terrain_level
 
   env = make_env(
     cfg=cfg.env, device=device, render_mode="rgb_array" if cfg.video else None,

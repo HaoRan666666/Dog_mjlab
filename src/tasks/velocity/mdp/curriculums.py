@@ -37,6 +37,8 @@ def terrain_levels_vel(
   promotion_ratio: float = 0.8,
   promotion_distance_range: tuple[float, float] = (1.5, 4.0),
   demotion_ratio: float = 0.5,
+  fixed_level: int | None = None,
+  diagnostics: bool = False,
 ) -> torch.Tensor:
   """Adapt distance thresholds to executed commands; failures never promote.
 
@@ -54,6 +56,7 @@ def terrain_levels_vel(
   assert progress.robot is asset
   if env_ids is None:
     env_ids = torch.arange(env.num_envs, device=env.device)
+  reset_ids = env_ids
   # Only evaluate completed episodes, never initial/manual resets.
   env_ids = env_ids[
     (env.episode_length_buf[env_ids] > 0)
@@ -70,7 +73,25 @@ def terrain_levels_vel(
   move_up = completed & moving & (distance > threshold)
   move_down = failed | (moving & (distance < expected * demotion_ratio) & ~move_up)
 
-  if env_ids.numel():
+  if diagnostics and env_ids.numel():
+    levels = terrain.terrain_levels[env_ids]
+    env.extras["log"]["CurriculumDiagnostics/episode_count"] = env_ids.numel()
+    env.extras["log"]["CurriculumDiagnostics/ended_level"] = levels.float().mean()
+    env.extras["log"]["CurriculumDiagnostics/promotion_eligible"] = move_up.float().mean()
+    env.extras["log"]["CurriculumDiagnostics/demotion_eligible"] = move_down.float().mean()
+    env.extras["log"]["CurriculumDiagnostics/failure_rate"] = failed.float().mean()
+    env.extras["log"]["CurriculumDiagnostics/top_row_promotion"] = (
+      move_up & (levels == terrain.max_terrain_level - 1)
+    ).float().mean()
+    env.extras["log"]["CurriculumDiagnostics/progress_ratio"] = (
+      distance / expected.clamp_min(1e-6)
+    ).masked_fill(~moving, 0.0).mean()
+
+  if fixed_level is not None:
+    assert terrain.terrain_origins is not None and terrain.env_origins is not None
+    terrain.terrain_levels[reset_ids] = fixed_level
+    terrain.env_origins[reset_ids] = terrain.terrain_origins[fixed_level, terrain.terrain_types[reset_ids]]
+  elif env_ids.numel():
     terrain.update_env_origins(env_ids, move_up, move_down)
   return terrain.terrain_levels.float().mean()
 

@@ -107,6 +107,30 @@ Play 默认导出 TorchScript、ONNX 和 `depth_contract.json`。ONNX 输入为 
 
 验证命令与结果见 [冒烟报告](reports/PROOF_CAMERA_SMOKE_REPORT.md)。
 
+## 训练回落排查
+
+视觉 PPO 的 rollout buffer 保留 `depth_image` 的 `uint8` 类型，使采样动作和 PPO 重算时都由 CNN 除以 255。RSL-RL 默认用浮点缓冲区存观测，直接复制会把原始像素变成 `float32 [0,255]`，而编码器会把浮点输入视为已归一化图像。修复在视觉 PPO 适配层，导出接口继续接收归一化的浮点图像。
+
+TensorBoard 的 `Loss/diagnostics/*` 对 rollout 取最多 512 个样本，计算相对于采样时动作分布的更新前后 KL 和 clip fraction。更新前的偏移也可能来自 rollout 中持续更新的本体归一化统计。梯度范数来自实际 optimizer step，记录裁剪后的 CNN、首层卷积权重、Actor 和 Critic 范数。学习率记录实际最小值和最大值。地形指标按本轮结束的回合聚合，分别记录摔倒、可升降级和最高行晋级。最高行晋级可能随机分配到较低地形行。多卡运行时，诊断曲线来自记录日志的 rank。
+
+在服务器上按故障运行的环境数、种子和训练配置建立基线，再逐次改变一个变量。训练轮数需覆盖回落区间。以下环境数和种子是示例，启动器按服务器的环境选择。
+
+```bash
+train=(
+  bash gpufree_train.sh Unitree-Go2-Stairs-Depth
+  --agent.seed 42 --env.scene.num-envs 16 --agent.max-iterations 1600
+)
+"${train[@]}" --agent.run-name diag_baseline
+"${train[@]}" --agent.run-name diag_fixed_terrain --fixed-terrain-level 0
+"${train[@]}" --agent.run-name diag_fixed_lr --agent.algorithm.schedule fixed \
+  --agent.algorithm.learning-rate 0.000003
+"${train[@]}" --agent.run-name diag_zero_depth --env.zero-depth-input True
+"${train[@]}" --agent.run-name diag_no_depth_noise --env.depth-noise False
+"${train[@]}" --agent.run-name diag_no_actor_norm --agent.actor.obs-normalization False
+```
+
+固定地形锁定零起始行号，并保留地形列类型。可补一组锁定服务器发生回落前的代表性行。固定学习率示例低于上游自适应下限 `1e-5`，具体对照值应参考服务器基线的实际学习率。全零深度保留 CNN、输入形状和相机更新。关闭图像噪声后，安装随机化、帧延迟和模糊继续生效。归一化对照只关闭 Actor 的本体观测运行统计。
+
 ## 来源与许可
 
 两个感知模块来自 [RoboParty/P-BFM](https://github.com/Roboparty/P-BFM/tree/2aa985ac50162e446532d1e7231f81902c221e49)，固定提交 `2aa985ac50162e446532d1e7231f81902c221e49`。相机几何实现与 RP1 噪声函数保持原样；深度处理模块增加了可独立选择的噪声配置、当前帧缓存和选择性 reset，避免显示或自动 reset 重复采样。许可为 **CC BY-NC 4.0**，见 [完整许可证](third_party/P-BFM-LICENSE.txt)。Go2 配置及 MJLab 环境连接在源文件外完成。
