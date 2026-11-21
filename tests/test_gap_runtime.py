@@ -72,10 +72,27 @@ class GapRuntimeTest(unittest.TestCase):
 
       env.reset()
       target = goal.goal_w[0]
+      folded = goal.robot.data.default_joint_pos.clone()
+      thighs, _ = goal.robot.find_joints(".*thigh_joint")
+      calves, _ = goal.robot.find_joints(".*calf_joint")
+      folded[:, thighs] = 1.30
+      folded[:, calves] = -2.60
+      goal.robot.write_joint_state_to_sim(folded, torch.zeros_like(folded))
+      place(target[0].item(), target[1].item(), 0.10, goal.goal_heading_w[0].item())
+      folded_actions = (folded - goal.robot.data.default_joint_pos) / cfg.actions["joint_pos"].scale
+      _, _, terminated, _, _ = env.step(folded_actions)
+      self.assertFalse(terminated.item())
+      terms = dict(env.reward_manager.get_active_iterable_terms(0))
+      self.assertEqual(terms["nonfoot_ground_contact"][0], -3.0)
+      self.assertEqual(terms["stable_landing"][0], 0.0)
+
+      env.reset()
+      target = goal.goal_w[0]
       place(target[0].item(), target[1].item(), 0.32, goal.goal_heading_w[0].item())
-      for _ in range(24):
+      for step in range(100):
         _, reward, terminated, _, _ = env.step(actions)
         if terminated.item():
+          self.assertGreaterEqual(step + 1, 50)
           break
       self.assertTrue(env.termination_manager.get_term(SUCCESS_TERM).item())
       self.assertFalse(env.termination_manager.get_term(BOTTOM_TERM).item())

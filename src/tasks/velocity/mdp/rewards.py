@@ -332,7 +332,8 @@ class variable_posture:
   from default pose. Smaller std = stricter (less deviation allowed), larger
   std = more forgiving. The reward is: exp(-mean(error² / std²))
 
-  Three speed regimes (based on linear + angular command velocity):
+  Three speed regimes based on planar speed and yaw rate. Use measured
+  velocity when command_name is None.
     - std_standing (speed < walking_threshold): Tight tolerance for holding pose.
     - std_walking (walking_threshold <= speed < running_threshold): Moderate.
     - std_running (speed >= running_threshold): Loose tolerance for large motion.
@@ -376,18 +377,24 @@ class variable_posture:
     std_walking,
     std_running,
     asset_cfg: SceneEntityCfg,
-    command_name: str,
+    command_name: str | None,
     walking_threshold: float = 0.5,
     running_threshold: float = 1.5,
   ) -> torch.Tensor:
     del std_standing, std_walking, std_running  # Unused.
 
     asset: Entity = env.scene[asset_cfg.name]
-    command = env.command_manager.get_command(command_name)
-    assert command is not None
+    if command_name is None:
+      planar_velocity = asset.data.root_link_lin_vel_w[:, :2]
+      yaw_rate = asset.data.root_link_ang_vel_b[:, 2]
+    else:
+      command = env.command_manager.get_command(command_name)
+      assert command is not None
+      planar_velocity = command[:, :2]
+      yaw_rate = command[:, 2]
 
-    linear_speed = torch.norm(command[:, :2], dim=1)
-    angular_speed = torch.abs(command[:, 2])
+    linear_speed = torch.norm(planar_velocity, dim=1)
+    angular_speed = torch.abs(yaw_rate)
     total_speed = linear_speed + angular_speed
 
     standing_mask = (total_speed < walking_threshold).float()

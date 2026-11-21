@@ -68,8 +68,10 @@ def unitree_go2_gap_crossing_depth_env_cfg(play: bool = False):
     gap.SUCCESS_TERM: TerminationTermCfg(func=gap.gap_success),
   })
 
-  for name in ("track_linear_velocity", "track_angular_velocity", "pose", "stand_still"):
+  for name in ("track_linear_velocity", "track_angular_velocity", "stand_still"):
     del cfg.rewards[name]
+  # The task command contains a goal, so set posture tolerances from actual motion.
+  cfg.rewards["pose"].params["command_name"] = None
   cfg.rewards["is_terminated"].func = gap.failure_penalty
   cfg.rewards["soft_landing"].params.pop("command_name")
   cfg.rewards["foot_slip"].params["command_threshold"] = 0.0
@@ -77,6 +79,7 @@ def unitree_go2_gap_crossing_depth_env_cfg(play: bool = False):
     "goal_progress": RewardTermCfg(func=gap.goal_progress, weight=2.0),
     "edge_clearance": RewardTermCfg(func=gap.edge_clearance_cost, weight=-0.25),
     "stable_landing": RewardTermCfg(func=gap.stable_landing_bonus, weight=50.0),
+    "nonfoot_ground_contact": RewardTermCfg(func=gap.nonfoot_ground_contact, weight=-3.0),
     "gap_success": RewardTermCfg(func=gap.success_bonus, weight=500.0),
     "joint_torques_l2": RewardTermCfg(func=env_mdp.joint_torques_l2, weight=-2.0e-5),
   })

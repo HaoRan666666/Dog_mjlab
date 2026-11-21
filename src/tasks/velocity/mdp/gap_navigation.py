@@ -1,11 +1,13 @@
 """Goal command and MDP terms for depth-based gap crossing."""
 
 from dataclasses import dataclass
+import math
 
 import numpy as np
 import torch
 
 from mjlab.managers.command_manager import CommandTerm, CommandTermCfg
+from mjlab.tasks.velocity.mdp import illegal_contact
 from mjlab.utils.lab_api.math import wrap_to_pi
 
 from src.terrains.gap import GAP_EDGES
@@ -13,6 +15,7 @@ from src.terrains.gap import GAP_EDGES
 GOAL_COMMAND = "twist"  # Preserve the Stairs-Depth generated_commands observation term.
 BOTTOM_CONTACT_SENSOR = "feet_gap_bottom"
 FEET_CONTACT_SENSOR = "feet_ground_contact"
+NONFOOT_CONTACT_SENSOR = "nonfoot_ground_touch"
 SUCCESS_TERM = "gap_success"
 BOTTOM_TERM = "gap_bottom_contact"
 
@@ -153,7 +156,12 @@ def _far_platform_support(env, goal):
   return all_crossed, supported
 
 
-def gap_success(env, *, hold_steps: int = 5):
+def nonfoot_ground_contact(env):
+  """Detect terrain contact above 10 N on any non-foot collision geom."""
+  return illegal_contact(env, sensor_name=NONFOOT_CONTACT_SENSOR)
+
+
+def gap_success(env, *, hold_time_s: float = 1.0):
   """Require a settled body and four supported feet in the goal area."""
   goal = gap_goal(env)
   data = goal.robot.data
@@ -161,7 +169,7 @@ def gap_success(env, *, hold_steps: int = 5):
   position_error = (goal.goal_w[:, :2] - data.root_link_pos_w[:, :2]).norm(dim=1)
   heading_error = wrap_to_pi(goal.goal_heading_w - data.heading_w).abs()
   stable = (
-    crossed & supported.all(dim=1)
+    crossed & supported.all(dim=1) & ~nonfoot_ground_contact(env)
     & (position_error <= goal.cfg.target_radius)
     & (heading_error <= 0.35)
     & (data.projected_gravity_b[:, 2] <= -0.94)
@@ -171,7 +179,7 @@ def gap_success(env, *, hold_steps: int = 5):
   # This term runs after the inherited conditions and the floor contact term.
   stable &= ~(env.termination_manager.terminated | env.termination_manager.time_outs)
   goal.stable_steps.copy_(torch.where(stable, goal.stable_steps + 1, 0))
-  return goal.stable_steps >= hold_steps
+  return goal.stable_steps >= math.ceil(hold_time_s / env.step_dt)
 
 
 def goal_progress(env):
@@ -198,7 +206,7 @@ def stable_landing_bonus(env):
   crossed, supported = _far_platform_support(env, goal)
   data = goal.robot.data
   stable = (
-    crossed & (supported.sum(dim=1) >= 3)
+    crossed & (supported.sum(dim=1) >= 3) & ~nonfoot_ground_contact(env)
     & (data.projected_gravity_b[:, 2] <= -0.90)
     & (data.root_link_lin_vel_w[:, 2].abs() <= 0.45)
     & (data.root_link_ang_vel_w.norm(dim=1) <= 2.5)

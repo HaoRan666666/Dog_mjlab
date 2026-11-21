@@ -5,9 +5,9 @@ import unittest
 import torch
 
 from src.tasks.velocity.mdp.gap_navigation import (
-  BOTTOM_CONTACT_SENSOR, FEET_CONTACT_SENSOR, SUCCESS_TERM,
+  BOTTOM_CONTACT_SENSOR, FEET_CONTACT_SENSOR, NONFOOT_CONTACT_SENSOR, SUCCESS_TERM,
   edge_clearance_cost, failure_penalty, gap_bottom_contact, gap_success,
-  goal_in_base_yaw, goal_progress, stable_landing_bonus, success_bonus,
+  goal_in_base_yaw, goal_progress, nonfoot_ground_contact, stable_landing_bonus, success_bonus,
 )
 
 
@@ -22,6 +22,7 @@ class GapNavigationTest(unittest.TestCase):
     self.forces = torch.zeros(1, 4, 3)
     self.forces[..., 2] = -20.0
     self.bottom_history = torch.zeros(1, 4, 4, 3)
+    self.nonfoot_history = torch.zeros(1, 3, 4, 3)
     self.goal = NS(
       robot=self.robot, cfg=NS(target_radius=0.22), goal_w=torch.tensor([[1.2, 0.0, 0.0]]),
       goal_heading_w=torch.zeros(1), command=torch.tensor([[0.02, 0.0, 0.0]]),
@@ -43,6 +44,7 @@ class GapNavigationTest(unittest.TestCase):
       scene={
         FEET_CONTACT_SENSOR: NS(data=NS(found=torch.ones(1, 4), force=self.forces)),
         BOTTOM_CONTACT_SENSOR: NS(data=NS(force_history=self.bottom_history)),
+        NONFOOT_CONTACT_SENSOR: NS(data=NS(force_history=self.nonfoot_history)),
       },
     )
 
@@ -63,23 +65,46 @@ class GapNavigationTest(unittest.TestCase):
 
   def test_crossing_requires_whole_body_support_and_stability(self):
     self.goal.foot_pos_w[0, 3, 0] = 0.07  # Base is already in the target.
-    self.assertFalse(gap_success(self.env, hold_steps=1).item())
+    self.assertFalse(gap_success(self.env, hold_time_s=self.env.step_dt).item())
     self.goal.foot_pos_w[0, 3, 0] = 0.95
     self.forces[0, 2] = 0
-    self.assertFalse(gap_success(self.env, hold_steps=1).item())
+    self.assertFalse(gap_success(self.env, hold_time_s=self.env.step_dt).item())
     self.forces[0, 2, 2] = -20
     self.robot.data.root_link_lin_vel_w[0, 0] = 1.2
-    self.assertFalse(gap_success(self.env, hold_steps=1).item())
+    self.assertFalse(gap_success(self.env, hold_time_s=self.env.step_dt).item())
     self.robot.data.root_link_lin_vel_w.zero_()
-    self.assertFalse(gap_success(self.env, hold_steps=2).item())
-    self.assertTrue(gap_success(self.env, hold_steps=2).item())
+    self.assertFalse(gap_success(self.env, hold_time_s=2 * self.env.step_dt).item())
+    self.assertTrue(gap_success(self.env, hold_time_s=2 * self.env.step_dt).item())
+
+  def test_body_contact_interrupts_one_second_hold_and_blocks_landing_bonus(self):
+    self.robot.data.root_link_pos_w[0, 0] = 0.8  # Clear of the lip but outside the target.
+    self.assertFalse(gap_success(self.env).item())
+    self.assertEqual(self.goal.stable_steps.item(), 0)
+    self.robot.data.root_link_pos_w[0, 0] = 1.2
+    for _ in range(49):
+      self.assertFalse(gap_success(self.env).item())
+    self.assertEqual(self.goal.stable_steps.item(), 49)
+
+    self.nonfoot_history[0, 1, 2, 0] = 15.0
+    self.assertTrue(nonfoot_ground_contact(self.env).item())
+    self.assertFalse(gap_success(self.env).item())
+    self.assertEqual(self.goal.stable_steps.item(), 0)
+    self.assertEqual(stable_landing_bonus(self.env).item(), 0.0)
+
+    self.nonfoot_history.zero_()
+    self.robot.data.root_link_pos_w[0, 2] = 0.12
+    self.assertFalse(nonfoot_ground_contact(self.env).item())
+    self.assertEqual(stable_landing_bonus(self.env).item(), 1.0)
+    for _ in range(49):
+      self.assertFalse(gap_success(self.env).item())
+    self.assertTrue(gap_success(self.env).item())
 
   def test_timeout_and_other_failures_take_precedence(self):
     self.manager.time_outs[:] = True
-    self.assertFalse(gap_success(self.env, hold_steps=1).item())
+    self.assertFalse(gap_success(self.env, hold_time_s=self.env.step_dt).item())
     self.manager.time_outs[:] = False
     self.manager.terminated[:] = True
-    self.assertFalse(gap_success(self.env, hold_steps=1).item())
+    self.assertFalse(gap_success(self.env, hold_time_s=self.env.step_dt).item())
     self.assertEqual(failure_penalty(self.env).item(), 1.0)
 
   def test_landing_and_success_awarded_once(self):
