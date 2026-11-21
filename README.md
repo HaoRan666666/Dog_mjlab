@@ -1,6 +1,6 @@
 # Dog-mjlab
 
-基于 MJLab 1.4、MuJoCo Warp 和 RSL-RL PPO 的 Unitree Go2 速度跟踪训练项目，支持平地、崎岖地形、楼梯和深度视觉楼梯任务。
+基于 MJLab 1.4、MuJoCo Warp 和 RSL-RL PPO 的 Unitree Go2 速度跟踪训练项目，支持平地、崎岖地形、楼梯、深度视觉楼梯和深度视觉跨沟壑任务。
 
 ## 环境
 
@@ -34,6 +34,7 @@ uv sync --locked
 | `Unitree-Go2-Rough` | 崎岖地形 | `go2_rough` |
 | `Unitree-Go2-Stairs` | 楼梯 | `go2_stairs` |
 | `Unitree-Go2-Stairs-Depth` | 深度视觉楼梯 | `go2_stairs_depth` |
+| `Unitree-Go2-Gap-Crossing-Depth` | 深度视觉跨沟壑 | `go2_gap_crossing_depth` |
 
 ```bash
 ./run_train.sh Unitree-Go2-Flat --agent.run-name flat
@@ -71,6 +72,41 @@ logs/rsl_rl/<experiment>/<run>/
   --agent.load-run '<run>' \
   --agent.load-checkpoint 'model_500.pt'
 ```
+
+## 深度视觉跨沟壑
+
+`Unitree-Go2-Gap-Crossing-Depth` 使用 MJLab 1.4.0 和 RSL-RL 5.2.0 的单阶段非对称 PPO。Actor 沿用 135 维本体输入与 `uint8 [N,2,23,44]` 深度栈。Critic 沿用 777 维输入，包含台阶任务原有的高度扫描和足端观测。原速度命令的三个槽位依次表示目标在机身航向坐标系中的相对 x、y，以及目标航向误差，单位为米和弧度。CNN 在双帧间共享权重，GRU 从零状态处理每个双帧栈。
+
+两侧碰撞平台等高，沟底位于平台下方 **0.360 m**。第 `l` 级宽度范围为 `[0.10 + 0.04*l, 0.14 + 0.04*l]` m，共十级。地形生成时在每级的区间内采样 32 个静态碰撞样本。每个环境在 Reset 时从当前等级等概率抽取一个样本，并随机化近岸出发距离、横向位置、朝向和远岸目标。前向深度相机相对机身向下俯视 35°。相机与机器人碰撞使用相同的实体几何。沟底在当前机位射线能穿过开口时可见。
+
+训练初始等级独立随机选自 0–2。每个环境累计十个已结束回合后，至少成功八次升一级，至多成功四次降一级，其余保持。每次评估后清空计数，等级限定在 0–9。失败和 Timeout 计为未成功。重新启动训练进程时重新初始化课程窗口。
+
+足端沟底接触由专用碰撞过滤器检测，覆盖四个物理子步。成功要求所有足端和机身通过远岸边缘，Base 进入半径 0.22 m 的目标区，四足得到远岸支撑，姿态、速度和航向持续稳定五个控制步（0.10 s）。一次性成功奖励与终止使用同一结果。训练和独立评估使用 8 s 回合上限。
+
+### 短程训练
+
+```bash
+./run_train.sh Unitree-Go2-Gap-Crossing-Depth --gpu-ids None \
+  --env.scene.num-envs 4 --agent.max-iterations 1 \
+  --agent.num-steps-per-env 8 --agent.algorithm.num-learning-epochs 1
+```
+
+GPU 快速验证可用 `--env.scene.num-envs 128` 或 `256`。正式训练可设置 `512` 或 `1024`。TensorBoard 的 `Gap/*` 记录累计成功率和失败原因、当前平均等级、平均宽度及远岸首次着地的单足峰值力。 `Gap_Width/*` 按十个区间汇总已结束回合的宽度分布。数值检查覆盖状态、动作、观测、奖励和 PPO loss，异常快照保存在 `/tmp/mjlab/gap_crossing_nan`。加 `--enable-nan-guard True` 可额外记录 MJLab 的逐物理步滚动状态。
+
+### Viser 与独立评估
+
+```bash
+./run_play.sh Unitree-Go2-Gap-Crossing-Depth --checkpoint-file /path/to/model.pt \
+  --viewer viser --gap-level 9 --show-depth-rays --show-depth-images --no-export
+
+./scripts/run_python.sh scripts/eval_gap_crossing.py --checkpoint-file /path/to/model.pt \
+  --levels 0 1 2 3 4 5 6 7 8 9 --num-envs 16 --episodes-per-level 64 \
+  --output logs/gap_eval.json
+
+./scripts/run_python.sh -m unittest discover -s tests -p 'test_gap_*.py' -v
+```
+
+省略 `--levels` 时评估覆盖十级。评估关闭课程升级，按种子复现地形池与回合采样。JSON 保存逐级成功率、失败分类及每回合宽度、时长和着地峰值力。Viser 可显示远岸目标点及航向。
 
 ## 播放模型
 

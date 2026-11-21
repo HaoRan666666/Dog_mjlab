@@ -35,6 +35,8 @@ class PlayConfig:
   video_width: int | None = None
   camera: int | str | None = None
   viewer: Literal["auto", "native", "viser"] = "auto"
+  gap_level: int | None = None
+  """Use this fixed terrain level when playing the gap-crossing task."""
   show_depth_rays: bool = False
   """Show the depth camera's actual rays and crop in third-person Viser view."""
   show_depth_images: bool = False
@@ -85,6 +87,14 @@ def _run_play(task_id: str, cfg: PlayConfig, controller):
   configure_torch_backends()
 
   device = cfg.device or ("cuda:0" if torch.cuda.is_available() else "cpu")
+
+  from src.tasks.velocity.config.go2.gap_crossing_depth import GAP_TASK_ID
+  from src.terrains.gap import GAP_LEVEL_WIDTHS
+
+  if cfg.gap_level is not None and (
+    task_id != GAP_TASK_ID or cfg.gap_level not in range(len(GAP_LEVEL_WIDTHS))
+  ):
+    raise ValueError("--gap-level requires the gap-crossing task and a level from 0 through 9.")
 
   env_cfg = load_env_cfg(task_id, play=True)
   agent_cfg = load_rl_cfg(task_id)
@@ -153,6 +163,10 @@ def _run_play(task_id: str, cfg: PlayConfig, controller):
       "[WARN] Video recording with dummy agents is disabled (no checkpoint/log_dir)."
     )
   env = make_env(cfg=env_cfg, device=device, render_mode=render_mode)
+  if cfg.gap_level is not None:
+    terrain = env.scene.terrain
+    assert terrain is not None
+    terrain.terrain_levels.fill_(cfg.gap_level)
 
   if TRAINED_MODE and cfg.video:
     print("[INFO] Recording videos during play")
@@ -209,6 +223,9 @@ def _run_play(task_id: str, cfg: PlayConfig, controller):
           "depth_config": json.dumps(asdict(depth_cfg)),
           "depth_noise_enabled": str(env.unwrapped.cfg.depth_noise).lower(),
         })
+        if task_id == GAP_TASK_ID:
+          metadata["obs_input"] = "float32 [N,135]; goal navigation in the original command slots"
+          metadata["command_features"] = ["goal_dx_body_m", "goal_dy_body_m", "heading_error_rad"]
         (export_dir / "depth_contract.json").write_text(json.dumps(metadata, indent=2)+"\n")
       attach_metadata_to_onnx(str(export_dir / "policy.onnx"), metadata)
       print(f"[INFO]: Exported TorchScript and ONNX policies to: {export_dir}")
