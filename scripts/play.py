@@ -196,7 +196,12 @@ def _run_play(task_id: str, cfg: PlayConfig, controller):
       export_dir = log_dir / "exported"
       runner.export_policy_to_jit(str(export_dir), filename="policy.pt")
       runner.export_policy_to_onnx(str(export_dir), filename="policy.onnx")
-      metadata = get_base_metadata(env.unwrapped, log_dir.name)
+      policy_metadata = getattr(runner, "get_policy_export_metadata", None)
+      metadata = (
+        policy_metadata(log_dir.name)
+        if policy_metadata is not None
+        else get_base_metadata(env.unwrapped, log_dir.name)
+      )
       from src.perception.depth_observation import DepthObservationEnvCfg
       if policy_uses_depth and isinstance(env.unwrapped.cfg, DepthObservationEnvCfg):
         depth_cfg = env.unwrapped.cfg.pb_depth

@@ -34,6 +34,7 @@ uv sync --locked
 | `Unitree-Go2-Rough` | 崎岖地形 | `go2_rough` |
 | `Unitree-Go2-Stairs` | 楼梯 | `go2_stairs` |
 | `Unitree-Go2-Stairs-Depth` | 深度视觉楼梯 | `go2_stairs_depth` |
+| `Unitree-Go2-Extreme-Parkour-Gap-Teacher` | Extreme Parkour 六沟 Teacher | `go2_extreme_parkour_gap_teacher` |
 
 ```bash
 ./run_train.sh Unitree-Go2-Flat --agent.run-name flat
@@ -45,6 +46,8 @@ uv sync --locked
   --env.scene.num-envs 16 --agent.run-name stairs_depth
 
 ```
+
+Extreme Parkour 单地形复现的训练、评估命令与移植差异见 [Gap Teacher 复现记录](docs/extreme_parkour_deviations.md)。
 
 显存不足时用 `--env.scene.num-envs` 减少并行环境；CPU 验证可加 `--gpu-ids None`，并减少环境数和 `--agent.max-iterations`。
 

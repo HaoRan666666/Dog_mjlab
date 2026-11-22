@@ -9,7 +9,7 @@ description = "Go2 training tasks from Unitree RL MJLab"
 readme = "README.md"
 requires-python = ">=3.11,<3.12"
 license = "Apache-2.0 AND CC-BY-NC-4.0"
-license-files = ["LICENCE", "docs/third_party/P-BFM-LICENSE.txt"]
+license-files = ["LICENCE", "docs/third_party/P-BFM-LICENSE.txt", "docs/third_party/Extreme-Parkour-LICENSE.txt"]
 dependencies = [
   "mjlab==1.4.0",
   # 0.0.17 switches to mujoco-core 4.x; keep the 3.8-compatible release.
