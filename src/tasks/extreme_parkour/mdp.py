@@ -27,7 +27,7 @@ FEET = ("FL", "FR", "RL", "RR")
 FOOT_GEOMS = tuple(f"{leg}_foot_collision" for leg in FEET)
 BASE_GEOMS = tuple(f"base{index}_collision" for index in range(1, 6))
 NONFOOT_GEOMS = (*BASE_GEOMS, ".*_thigh_collision", ".*_calf[12]_collision")
-PROPRIO = 48
+PROPRIO = 44
 HEADING_START = 5
 HEADING_END = 7
 SCAN = 132
@@ -36,6 +36,10 @@ PRIVILEGED = 4
 HISTORY = 10
 HISTORY_PROPRIO = PROPRIO - (HEADING_END - HEADING_START)
 OBS_DIM = PROPRIO + SCAN + EXPLICIT + PRIVILEGED + HISTORY * HISTORY_PROPRIO
+CRITIC_PROPRIO = PROPRIO + len(FEET)
+CRITIC_HISTORY_PROPRIO = HISTORY_PROPRIO + len(FEET)
+CRITIC_HISTORY_START = CRITIC_PROPRIO + SCAN + EXPLICIT + PRIVILEGED
+CRITIC_OBS_DIM = CRITIC_HISTORY_START + HISTORY * CRITIC_HISTORY_PROPRIO
 
 
 @dataclass(kw_only=True)
@@ -83,8 +87,8 @@ class GapCommand(CommandTerm):
     self.target_yaw = torch.zeros_like(self.target)
     self.delta_yaw = torch.zeros_like(self.target)
     self.scan = torch.zeros((self.num_envs, SCAN), device=self.device)
-    self.history = torch.zeros((self.num_envs, HISTORY, HISTORY_PROPRIO), device=self.device)
-    self.observation = torch.zeros((self.num_envs, OBS_DIM), device=self.device)
+    self.history = torch.zeros((self.num_envs, HISTORY, CRITIC_HISTORY_PROPRIO), device=self.device)
+    self.observation = torch.zeros((self.num_envs, CRITIC_OBS_DIM), device=self.device)
     self.privileged = torch.zeros((self.num_envs, PRIVILEGED), device=self.device)
     self.last_joint_vel = torch.zeros((self.num_envs, 12), device=self.device)
     self.last_torques = torch.zeros_like(self.last_joint_vel)
@@ -291,6 +295,17 @@ def state(env: ManagerBasedRlEnv) -> GapCommand:
 
 
 def teacher_observation(env: ManagerBasedRlEnv) -> torch.Tensor:
+  """Project the cached observation onto the Actor's contact-free inputs."""
+  full = state(env).observation
+  history = full[:, CRITIC_HISTORY_START:].reshape(-1, HISTORY, CRITIC_HISTORY_PROPRIO)
+  return torch.cat((
+    full[:, :PROPRIO],
+    full[:, CRITIC_PROPRIO:CRITIC_HISTORY_START],
+    history[..., :HISTORY_PROPRIO].flatten(1),
+  ), dim=1)
+
+
+def critic_observation(env: ManagerBasedRlEnv) -> torch.Tensor:
   return state(env).observation
 
 

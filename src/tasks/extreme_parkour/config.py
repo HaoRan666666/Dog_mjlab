@@ -70,7 +70,10 @@ def gap_teacher_env_cfg(*, play: bool = False, columns: int | None = None) -> Ma
     ),
     sim=SimulationCfg(mujoco=MujocoCfg(timestep=stairs.sim.mujoco.timestep)),
     viewer=ViewerConfig(body_name="base_link", entity_name="robot", distance=3.0),
-    observations={"teacher": ObservationGroupCfg(terms={"parkour": ObservationTermCfg(func=mdp.teacher_observation)})},
+    observations={
+      "teacher": ObservationGroupCfg(terms={"parkour": ObservationTermCfg(func=mdp.teacher_observation)}),
+      "critic": ObservationGroupCfg(terms={"parkour": ObservationTermCfg(func=mdp.critic_observation)}),
+    },
     commands={"parkour": mdp.GapCommandCfg(debug_vis=play)},
     actions=stairs.actions,
     events={
@@ -92,7 +95,7 @@ def gap_teacher_env_cfg(*, play: bool = False, columns: int | None = None) -> Ma
 def gap_teacher_runner_cfg() -> RslRlOnPolicyRunnerCfg:
   return RslRlOnPolicyRunnerCfg(
     seed=1, experiment_name="go2_extreme_parkour_gap_teacher", logger="tensorboard", upload_model=False,
-    obs_groups={"actor": ("teacher",), "critic": ("teacher",)},
+    obs_groups={"actor": ("teacher",), "critic": ("critic",)},
     actor=RslRlModelCfg(
       class_name="src.tasks.extreme_parkour.rl:ParkourActor", hidden_dims=(512, 256, 128),
       activation="elu", obs_normalization=False,
