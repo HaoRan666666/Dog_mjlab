@@ -29,6 +29,10 @@ class PlayConfig:
   """Export the loaded policy as ONNX and TorchScript before playback."""
   num_envs: int | None = None
   device: str | None = None
+  speed: float | None = None
+  """Fixed forward speed command in m/s for the Gap Teacher."""
+  terrain_level: int | None = None
+  """Fixed Gap Teacher terrain level (0 through 9)."""
   video: bool = False
   video_length: int = 200
   video_height: int | None = None
@@ -87,6 +91,27 @@ def _run_play(task_id: str, cfg: PlayConfig, controller):
   device = cfg.device or ("cuda:0" if torch.cuda.is_available() else "cpu")
 
   env_cfg = load_env_cfg(task_id, play=True)
+  if cfg.speed is not None or cfg.terrain_level is not None:
+    from src.tasks.extreme_parkour.mdp import GapCommandCfg
+    from src.terrains.extreme_parkour_gap import LEVELS, parkour_gap_terrain_cfg
+
+    gap_command = env_cfg.commands.get("parkour")
+    if not isinstance(gap_command, GapCommandCfg):
+      raise ValueError("--speed and --terrain-level are supported by Gap Teacher playback.")
+    if cfg.speed is not None:
+      if not 0.0 <= cfg.speed <= torch.finfo(torch.float32).max:
+        raise ValueError("--speed must be a finite nonnegative speed in m/s.")
+      gap_command.speed_range = (cfg.speed, cfg.speed)
+    if cfg.terrain_level is not None:
+      if not 0 <= cfg.terrain_level < LEVELS:
+        raise ValueError(f"--terrain-level must be between 0 and {LEVELS - 1}.")
+      gap_command.fixed_terrain_level = cfg.terrain_level
+      terrain = env_cfg.scene.terrain
+      assert terrain is not None and terrain.terrain_generator is not None
+      terrain.terrain_generator = parkour_gap_terrain_cfg(
+        seed=terrain.terrain_generator.seed, fixed_level=cfg.terrain_level,
+      )
+
   agent_cfg = load_rl_cfg(task_id)
   policy_uses_depth = "depth_image" in agent_cfg.obs_groups.get("actor", ())
   from src.perception.depth_observation import DepthObservationEnvCfg

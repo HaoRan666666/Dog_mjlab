@@ -85,24 +85,35 @@ def course_name(row: int, column: int) -> str:
   return f"parkour_gap_{column}_{row}"
 
 
+def _sample_course(level: int, rng: np.random.Generator) -> GapCourse:
+  # Keep the random draws from before the platforms and pit bottoms were flattened.
+  legacy_amplitude = rng.uniform(0.02, 0.06)
+  course = parkour_gap_terrain(level / (LEVELS - 1), rng)
+  legacy_bound = int(legacy_amplitude / VERTICAL_SCALE)
+  legacy_shape = tuple(int(length / 0.075) for length in TILE_SIZE)
+  rng.integers(0, 2 * legacy_bound + 1, size=legacy_shape)
+  return course
+
+
 @dataclass(kw_only=True)
 class ParkourGapTerrainCfg(SubTerrainCfg):
   column: int = 0
+  fixed_level: int | None = None
 
   def function(
     self, difficulty: float, spec: mujoco.MjSpec, rng: np.random.Generator
   ) -> TerrainOutput:
     # MJLab jitters difficulty within each row. Recover the row and use the
     # original endpoint schedule including difficulty=0 and difficulty=1.
-    row = min(int(difficulty * LEVELS), LEVELS - 1)
-    name = course_name(row, self.column)
-    # Consume the former roughness draws so a saved seed still produces the
-    # same gap and waypoint coordinates across the entire terrain grid.
-    legacy_amplitude = rng.uniform(0.02, 0.06)
-    course = parkour_gap_terrain(row / (LEVELS - 1), rng)
-    legacy_bound = int(legacy_amplitude / VERTICAL_SCALE)
-    legacy_shape = tuple(int(length / 0.075) for length in TILE_SIZE)
-    rng.integers(0, 2 * legacy_bound + 1, size=legacy_shape)
+    level = min(int(difficulty * LEVELS), LEVELS - 1)
+    if self.fixed_level is not None:
+      level = self.fixed_level
+      # Replay the preceding draws in the playback column without building their heightfields.
+      for previous_level in range(level):
+        _sample_course(previous_level, rng)
+        rng.uniform()  # MJLab's row difficulty jitter.
+    name = course_name(level, self.column)
+    course = _sample_course(level, rng)
     # Native MuJoCo arrays are [y, x], whereas the released grid is [x, y].
     # Repeat the last sample to fill the 18 x 4 m tile at the original spacing.
     heights = np.pad(course.heights.T, ((0, 1), (0, 1)), mode="edge") * VERTICAL_SCALE
@@ -124,28 +135,40 @@ class ParkourGapTerrainCfg(SubTerrainCfg):
     return TerrainOutput(np.array([1.0, TILE_SIZE[1] / 2, 0.0]), [TerrainGeometry(geom, field)])
 
 
-def parkour_gap_terrain_cfg(columns: int = COLUMNS, seed: int | None = None) -> TerrainGeneratorCfg:
+def parkour_gap_terrain_cfg(
+  columns: int = COLUMNS, seed: int | None = None, *, fixed_level: int | None = None,
+) -> TerrainGeneratorCfg:
+  if fixed_level is not None:
+    columns = 1
   return TerrainGeneratorCfg(
-    seed=seed, size=TILE_SIZE, curriculum=True, num_rows=LEVELS, num_cols=columns,
+    seed=seed, size=TILE_SIZE, curriculum=True,
+    num_rows=LEVELS if fixed_level is None else 1, num_cols=columns,
     border_width=BORDER, add_lights=False, color_scheme="none",
-    sub_terrains={f"parkour_gap_{c}": ParkourGapTerrainCfg(column=c) for c in range(columns)},
+    sub_terrains={
+      f"parkour_gap_{c}": ParkourGapTerrainCfg(column=c, fixed_level=fixed_level)
+      for c in range(columns)
+    },
   )
 
 
-def read_gap_grid(model: mujoco.MjModel, columns: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+def read_gap_grid(
+  model: mujoco.MjModel, columns: int, *, fixed_level: int | None = None,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
   """Recover the released raw grid and world-frame metadata from the scene."""
   nx, ny = (int(length / HORIZONTAL_SCALE) for length in TILE_SIZE)
   border = int(BORDER / HORIZONTAL_SCALE)
-  raw = np.zeros((LEVELS * nx + 2 * border, columns * ny + 2 * border), dtype=np.int16)
-  goals = np.zeros((LEVELS, columns, NUM_GOALS, 2), dtype=np.float32)
-  gaps = np.zeros((LEVELS, columns, NUM_GAPS, 2), dtype=np.float32)
+  levels = range(LEVELS) if fixed_level is None else (fixed_level,)
+  rows = len(levels)
+  raw = np.zeros((rows * nx + 2 * border, columns * ny + 2 * border), dtype=np.int16)
+  goals = np.zeros((rows, columns, NUM_GOALS, 2), dtype=np.float32)
+  gaps = np.zeros((rows, columns, NUM_GAPS, 2), dtype=np.float32)
   geoms = {
     model.geom_dataid[i]: model.geom(i)
     for i in np.flatnonzero(model.geom_type == mujoco.mjtGeom.mjGEOM_HFIELD)
   }
   for column in range(columns):
-    for row in range(LEVELS):
-      name = course_name(row, column)
+    for row, level in enumerate(levels):
+      name = course_name(level, column)
       field, meta = model.hfield(name), model.numeric(name)
       geom = geoms[field.id]
       local_origin = geom.pos[:2] - np.array(TILE_SIZE) / 2

@@ -47,6 +47,8 @@ CRITIC_OBS_DIM = CRITIC_HISTORY_START + HISTORY * CRITIC_HISTORY_PROPRIO
 @dataclass(kw_only=True)
 class GapCommandCfg(CommandTermCfg):
   resampling_time_range: tuple[float, float] = (6.0, 6.0)
+  speed_range: tuple[float, float] = (0.3, 0.8)
+  fixed_terrain_level: int | None = None
 
   def build(self, env: ManagerBasedRlEnv) -> GapCommand:
     return GapCommand(self, env)
@@ -62,14 +64,18 @@ class GapCommand(CommandTerm):
     self.robot = env.scene["robot"]
     self.terrain = env.scene.terrain
     assert self.terrain is not None and self.terrain.terrain_origins is not None
-    columns = self.terrain.terrain_origins.shape[1]
-    raw, goals, gaps = read_gap_grid(env.sim.mj_model, columns)
+    rows, columns = self.terrain.terrain_origins.shape[:2]
+    compact_level = cfg.fixed_terrain_level if rows == 1 else None
+    self._terrain_level_offset = compact_level or 0
+    raw, goals, gaps = read_gap_grid(env.sim.mj_model, columns, fixed_level=compact_level)
     self.heights = torch.as_tensor(raw, device=self.device)
     self.edge_mask = torch.as_tensor(x_edge_mask(raw), device=self.device)
     self.goals = torch.as_tensor(goals, device=self.device)
     self.gaps = torch.as_tensor(gaps, device=self.device)
     self.env_index = torch.arange(self.num_envs, device=self.device)
     self.terrain.terrain_types[:] = self.env_index * columns // self.num_envs
+    if cfg.fixed_terrain_level is not None:
+      self.terrain.terrain_levels.fill_(cfg.fixed_terrain_level - self._terrain_level_offset)
     self.terrain.env_origins[:] = self.terrain.terrain_origins[
       self.terrain.terrain_levels, self.terrain.terrain_types
     ]
@@ -135,6 +141,12 @@ class GapCommand(CommandTerm):
     return self._command
 
   @property
+  def terrain_levels(self) -> torch.Tensor:
+    """Difficulty levels, independent of the terrain grid row indices."""
+    levels = self.terrain.terrain_levels
+    return levels + self._terrain_level_offset if self._terrain_level_offset else levels
+
+  @property
   def pos(self) -> torch.Tensor:
     return self.robot.data.data.qpos[:, self.qadr[:3]]
 
@@ -143,7 +155,7 @@ class GapCommand(CommandTerm):
     return cast(JointPositionAction, self._env.action_manager.get_term("joint_pos"))
 
   def _resample_command(self, env_ids: torch.Tensor) -> None:
-    self._command[env_ids, 0] = torch.empty(len(env_ids), device=self.device).uniform_(0.3, 0.8)
+    self._command[env_ids, 0] = torch.empty(len(env_ids), device=self.device).uniform_(*self.cfg.speed_range)
     self._command[env_ids, 3] = torch.empty(len(env_ids), device=self.device).uniform_(-1.6, 1.6)
 
   def _update_metrics(self) -> None:
@@ -367,7 +379,7 @@ def reward_terms(gap: GapCommand) -> dict[str, torch.Tensor]:
     "hip_pos": dof_error[:, ::3].sum(dim=1),
     "dof_error": dof_error.sum(dim=1),
     "feet_stumble": (gap.foot_forces[..., :2].norm(dim=-1) > 4 * gap.foot_forces[..., 2].abs()).any(dim=1),
-    "feet_edge": (gap.terrain.terrain_levels > 3) * (gap.contacts & edge).sum(dim=1),
+    "feet_edge": (gap.terrain_levels > 3) * (gap.contacts & edge).sum(dim=1),
   }
 
 
@@ -393,11 +405,11 @@ def terrain_curriculum(
   terrain = gap.terrain
   done = env.termination_manager.dones[env_ids] & gap.attempted_step[env_ids]
   env_ids = env_ids[done]
-  previous_level = terrain.terrain_levels[env_ids]
+  previous_level = gap.terrain_levels[env_ids]
   travel = (gap.pos[env_ids, :2] - terrain.env_origins[env_ids, :2]).norm(dim=1)
   expected = gap.command[env_ids, 0] * env.cfg.episode_length_s
   up, down = travel > 0.8 * expected, travel < 0.4 * expected
-  if update_levels:
+  if update_levels and gap.cfg.fixed_terrain_level is None:
     terrain.update_env_origins(env_ids, up, down)
   completed = gap.gaps_crossed[env_ids]
   official_finish = (gap.goal_index[env_ids] >= NUM_GOALS).long()
@@ -406,7 +418,7 @@ def terrain_curriculum(
     (completed[:, None] >= gap.gap_numbers).long(),
   ), dim=1)
   gap.episode_stats.index_add_(0, previous_level, stats)
-  totals = torch.stack((terrain.terrain_levels.float().mean(), up.sum(), down.sum())).cpu().tolist()
+  totals = torch.stack((gap.terrain_levels.float().mean(), up.sum(), down.sum())).cpu().tolist()
   log = dict(zip(("mean_level", "promoted", "demoted"), totals, strict=True))
   for level, row in enumerate(gap.episode_stats.cpu().tolist()):
     episodes, crossed, _, *passed = row

@@ -26,7 +26,7 @@ from src.tasks.extreme_parkour.rl import EXPLICIT_START, HISTORY_START, PRIV_STA
 from src.tasks.velocity.config.go2.stairs import unitree_go2_stairs_env_cfg
 from src.tasks.velocity.config.go2.stairs_depth import unitree_go2_stairs_depth_env_cfg
 from src.terrains.extreme_parkour_gap import (
-  HORIZONTAL_SCALE, LEVELS, NUM_GAPS, NUM_GOALS, VERTICAL_SCALE,
+  BORDER, HORIZONTAL_SCALE, LEVELS, NUM_GAPS, NUM_GOALS, TILE_SIZE, VERTICAL_SCALE,
   parkour_gap_terrain, parkour_gap_terrain_cfg, read_gap_grid, x_edge_mask,
 )
 
@@ -47,6 +47,65 @@ class GapGeometryTest(unittest.TestCase):
     self.assertEqual(model.nhfield, LEVELS)
     self.assertEqual(goals.shape, (LEVELS, 1, NUM_GOALS, 2))
     self.assertEqual(gaps.shape, (LEVELS, 1, NUM_GAPS, 2))
+
+  def test_single_course_matches_original_at_each_level(self):
+    spec = mujoco.MjSpec()
+    original = TerrainGenerator(parkour_gap_terrain_cfg(columns=1, seed=33))
+    original.compile(spec)
+    raw, goals, gaps = read_gap_grid(spec.compile(), columns=1)
+    nx, ny = (int(length / HORIZONTAL_SCALE) for length in TILE_SIZE)
+    border = int(BORDER / HORIZONTAL_SCALE)
+    for level in range(LEVELS):
+      with self.subTest(level=level):
+        spec = mujoco.MjSpec()
+        compact = TerrainGenerator(parkour_gap_terrain_cfg(seed=33, fixed_level=level))
+        compact.compile(spec)
+        model = spec.compile()
+        self.assertEqual(model.nhfield, 1)
+        fixed_raw, fixed_goals, fixed_gaps = read_gap_grid(model, columns=1, fixed_level=level)
+        offset = compact.terrain_origins[0, 0, :2] - original.terrain_origins[level, 0, :2]
+        np.testing.assert_array_equal(
+          fixed_raw[border:border + nx, border:border + ny],
+          raw[border + level * nx:border + (level + 1) * nx, border:border + ny],
+        )
+        np.testing.assert_allclose(fixed_goals[0, 0], goals[level, 0] + offset, atol=1e-5)
+        np.testing.assert_allclose(fixed_gaps[0, 0], gaps[level, 0] + offset[0], atol=1e-5)
+
+  @torch.no_grad()
+  def test_fixed_play_speed_and_level_survive_resampling_and_reset(self):
+    cfg = load_env_cfg(TASK_ID, play=True)
+    cfg.commands["parkour"].speed_range = (0.6, 0.6)
+    cfg.commands["parkour"].fixed_terrain_level = 9
+    cfg.scene.terrain.terrain_generator = parkour_gap_terrain_cfg(fixed_level=9)
+    env = ManagerBasedRlEnv(cfg, device="cpu")
+    try:
+      wrapper = RslRlVecEnvWrapper(env)
+      gap = state(env)
+      terrain = gap.terrain
+      expected_speed = torch.tensor([0.6])
+      expected_origin = terrain.terrain_origins[0, terrain.terrain_types]
+      obs, _ = wrapper.reset()
+      self.assertEqual(env.sim.mj_model.nhfield, 1)
+      self.assertEqual(gap.terrain_levels.tolist(), [9])
+      torch.testing.assert_close(gap.pos[:, :2], expected_origin[:, :2])
+      torch.testing.assert_close(obs["teacher"][:, HEADING_END], expected_speed)
+
+      action = torch.zeros_like(gap.action_term.raw_action)
+      gap.command[:, 0] = 0.4
+      env.episode_length_buf.fill_(round(6.0 / env.step_dt) - 1)
+      obs, _, done, _ = wrapper.step(action)
+      self.assertFalse(done.any())
+      torch.testing.assert_close(obs["teacher"][:, HEADING_END], expected_speed)
+
+      env.episode_length_buf.fill_(env.max_episode_length)
+      obs, _, done, _ = wrapper.step(action)
+      self.assertTrue(done.all())
+      self.assertEqual(gap.terrain_levels.tolist(), [9])
+      self.assertEqual(gap.episode_stats[9, 0].item(), 1)
+      torch.testing.assert_close(gap.pos[:, :2], expected_origin[:, :2])
+      torch.testing.assert_close(obs["teacher"][:, HEADING_END], expected_speed)
+    finally:
+      env.close()
 
   def test_exact_slices_spacing_and_waypoints(self):
     sizes = []

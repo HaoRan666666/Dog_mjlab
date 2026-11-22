@@ -59,7 +59,15 @@
 ./scripts/run_python.sh scripts/visualize_terrain.py Unitree-Go2-Extreme-Parkour-Gap-Teacher --seed 235
 ```
 
-播放使用 10 行 × 1 列，每个难度生成一条六沟赛道。地形预览加 `--play` 可查看同一布局。训练和独立评估默认使用 10 行 × 40 列。
+未指定等级时，播放使用 10 行 × 1 列，每个难度生成一条六沟赛道。地形预览加 `--play` 可查看这一布局。训练和独立评估默认使用 10 行 × 40 列。
+
+播放可用 `--speed` 固定前进速度指令，单位为 m/s。`--terrain-level` 从 L0–L9 选定并加载一条赛道，按同一地形种子保留该等级的沟形和相对航点位置。固定值在回合重置后继续生效。两个参数可以独立使用。
+
+```bash
+./run_play.sh Unitree-Go2-Extreme-Parkour-Gap-Teacher \
+  --checkpoint-file path/to/model.pt --speed 0.6 --terrain-level 4 \
+  --viewer viser --no-export
+```
 
 小批量 CUDA PPO 冒烟，含一轮 ROA 历史更新和一轮常规更新。
 
