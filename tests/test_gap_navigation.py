@@ -76,14 +76,14 @@ class GapNavigationTest(unittest.TestCase):
     self.assertFalse(gap_success(self.env, hold_time_s=2 * self.env.step_dt).item())
     self.assertTrue(gap_success(self.env, hold_time_s=2 * self.env.step_dt).item())
 
-  def test_body_contact_interrupts_one_second_hold_and_blocks_landing_bonus(self):
+  def test_body_contact_interrupts_stability_hold_and_blocks_landing_bonus(self):
     self.robot.data.root_link_pos_w[0, 0] = 0.8  # Clear of the lip but outside the target.
     self.assertFalse(gap_success(self.env).item())
     self.assertEqual(self.goal.stable_steps.item(), 0)
     self.robot.data.root_link_pos_w[0, 0] = 1.2
-    for _ in range(49):
+    for _ in range(9):
       self.assertFalse(gap_success(self.env).item())
-    self.assertEqual(self.goal.stable_steps.item(), 49)
+    self.assertEqual(self.goal.stable_steps.item(), 9)
 
     self.nonfoot_history[0, 1, 2, 0] = 15.0
     self.assertTrue(nonfoot_ground_contact(self.env).item())
@@ -95,7 +95,7 @@ class GapNavigationTest(unittest.TestCase):
     self.robot.data.root_link_pos_w[0, 2] = 0.12
     self.assertFalse(nonfoot_ground_contact(self.env).item())
     self.assertEqual(stable_landing_bonus(self.env).item(), 1.0)
-    for _ in range(49):
+    for _ in range(9):
       self.assertFalse(gap_success(self.env).item())
     self.assertTrue(gap_success(self.env).item())
 

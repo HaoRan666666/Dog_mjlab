@@ -92,7 +92,7 @@ class GapRuntimeTest(unittest.TestCase):
       for step in range(100):
         _, reward, terminated, _, _ = env.step(actions)
         if terminated.item():
-          self.assertGreaterEqual(step + 1, 50)
+          self.assertGreaterEqual(step + 1, 10)
           break
       self.assertTrue(env.termination_manager.get_term(SUCCESS_TERM).item())
       self.assertFalse(env.termination_manager.get_term(BOTTOM_TERM).item())

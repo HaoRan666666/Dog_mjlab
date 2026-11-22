@@ -161,7 +161,7 @@ def nonfoot_ground_contact(env):
   return illegal_contact(env, sensor_name=NONFOOT_CONTACT_SENSOR)
 
 
-def gap_success(env, *, hold_time_s: float = 1.0):
+def gap_success(env, *, hold_time_s: float = 0.2):
   """Require a settled body and four supported feet in the goal area."""
   goal = gap_goal(env)
   data = goal.robot.data
