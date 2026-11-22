@@ -27,17 +27,19 @@ FEET = ("FL", "FR", "RL", "RR")
 FOOT_GEOMS = tuple(f"{leg}_foot_collision" for leg in FEET)
 BASE_GEOMS = tuple(f"base{index}_collision" for index in range(1, 6))
 NONFOOT_GEOMS = (*BASE_GEOMS, ".*_thigh_collision", ".*_calf[12]_collision")
-PROPRIO = 44
-HEADING_START = 5
-HEADING_END = 7
+PROPRIO = 45
+HEADING_START = 6
+HEADING_END = 8
 SCAN = 132
 EXPLICIT = 3
 PRIVILEGED = 4
 HISTORY = 10
 HISTORY_PROPRIO = PROPRIO - (HEADING_END - HEADING_START)
 OBS_DIM = PROPRIO + SCAN + EXPLICIT + PRIVILEGED + HISTORY * HISTORY_PROPRIO
-CRITIC_PROPRIO = PROPRIO + len(FEET)
-CRITIC_HISTORY_PROPRIO = HISTORY_PROPRIO + len(FEET)
+CRITIC_PROPRIO = 48
+CRITIC_HEADING_START = 5
+CRITIC_HEADING_END = 7
+CRITIC_HISTORY_PROPRIO = CRITIC_PROPRIO - (CRITIC_HEADING_END - CRITIC_HEADING_START)
 CRITIC_HISTORY_START = CRITIC_PROPRIO + SCAN + EXPLICIT + PRIVILEGED
 CRITIC_OBS_DIM = CRITIC_HISTORY_START + HISTORY * CRITIC_HISTORY_PROPRIO
 
@@ -87,8 +89,10 @@ class GapCommand(CommandTerm):
     self.target_yaw = torch.zeros_like(self.target)
     self.delta_yaw = torch.zeros_like(self.target)
     self.scan = torch.zeros((self.num_envs, SCAN), device=self.device)
-    self.history = torch.zeros((self.num_envs, HISTORY, CRITIC_HISTORY_PROPRIO), device=self.device)
+    # Keep the projected gravity beside each critic frame so both histories share reset and update timing.
+    self.history = torch.zeros((self.num_envs, HISTORY, CRITIC_HISTORY_PROPRIO + 3), device=self.device)
     self.observation = torch.zeros((self.num_envs, CRITIC_OBS_DIM), device=self.device)
+    self.actor_observation = torch.zeros((self.num_envs, OBS_DIM), device=self.device)
     self.privileged = torch.zeros((self.num_envs, PRIVILEGED), device=self.device)
     self.last_joint_vel = torch.zeros((self.num_envs, 12), device=self.device)
     self.last_torques = torch.zeros_like(self.last_joint_vel)
@@ -267,15 +271,27 @@ class GapCommand(CommandTerm):
     ), dim=1)
     explicit = 2 * self.lin_vel_b
     scans = (pos[:, 2:3] - 0.30 - self.scan).clamp(-1.0, 1.0)
-    observation = torch.cat((prop, scans, explicit, self.privileged, self.history.flatten(1)), dim=1).clamp(-100.0, 100.0)
+    shared = (scans, explicit, self.privileged)
+    critic_history, gravity_history = self.history.split((CRITIC_HISTORY_PROPRIO, 3), dim=-1)
+    observation = torch.cat((prop, *shared, critic_history.flatten(1)), dim=1).clamp(-100.0, 100.0)
+    gravity = data.projected_gravity_b
+    actor_history = torch.cat((
+      critic_history[..., :3], gravity_history, critic_history[..., CRITIC_HEADING_START:-len(FEET)],
+    ), dim=-1)
+    actor_observation = torch.cat((
+      prop[:, :3], gravity, prop[:, CRITIC_HEADING_START:-len(FEET)], *shared,
+      actor_history.flatten(1),
+    ), dim=1).clamp(-100.0, 100.0)
     # The legacy history slots masked both waypoint yaw values at every step.
-    history_prop = torch.cat((prop[:, :HEADING_START], prop[:, HEADING_END:]), dim=1)
+    history_prop = torch.cat((prop[:, :CRITIC_HEADING_START], prop[:, CRITIC_HEADING_END:], gravity), dim=1)
     if dt == 0:
       self.observation = self.observation.index_copy(0, reset_ids, observation[reset_ids])
+      self.actor_observation = self.actor_observation.index_copy(0, reset_ids, actor_observation[reset_ids])
       self.history[reset_ids] = history_prop[reset_ids, None]
       self.last_joint_vel[reset_ids] = data.joint_vel[reset_ids]
       return
     self.observation = observation
+    self.actor_observation = actor_observation
     history = torch.cat((self.history[:, 1:], history_prop[:, None]), dim=1)
     self.history.copy_(torch.where((env.episode_length_buf <= 1)[:, None, None], history_prop[:, None], history))
     self.last_joint_vel[:] = data.joint_vel
@@ -295,14 +311,7 @@ def state(env: ManagerBasedRlEnv) -> GapCommand:
 
 
 def teacher_observation(env: ManagerBasedRlEnv) -> torch.Tensor:
-  """Project the cached observation onto the Actor's contact-free inputs."""
-  full = state(env).observation
-  history = full[:, CRITIC_HISTORY_START:].reshape(-1, HISTORY, CRITIC_HISTORY_PROPRIO)
-  return torch.cat((
-    full[:, :PROPRIO],
-    full[:, CRITIC_PROPRIO:CRITIC_HISTORY_START],
-    history[..., :HISTORY_PROPRIO].flatten(1),
-  ), dim=1)
+  return state(env).actor_observation
 
 
 def critic_observation(env: ManagerBasedRlEnv) -> torch.Tensor:

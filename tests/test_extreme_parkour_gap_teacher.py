@@ -18,9 +18,9 @@ from mjlab.viewer.debug_visualizer import DebugVisualizer
 
 from src.tasks.extreme_parkour.config import TASK_ID, gap_teacher_env_cfg, gap_teacher_runner_cfg
 from src.tasks.extreme_parkour.mdp import (
-  CRITIC_HISTORY_START, CRITIC_PROPRIO, FOOT_GEOMS, HEADING_END, HEADING_START,
-  HISTORY_PROPRIO, OBS_DIM, PROPRIO, REWARD_WEIGHTS, course_timeout, reward_terms, state,
-  terrain_curriculum, total_reward,
+  CRITIC_HEADING_END, CRITIC_HEADING_START, CRITIC_HISTORY_START, CRITIC_PROPRIO,
+  FOOT_GEOMS, HEADING_END, HEADING_START, OBS_DIM, PROPRIO, REWARD_WEIGHTS,
+  course_timeout, reward_terms, state, terrain_curriculum, total_reward,
 )
 from src.tasks.extreme_parkour.rl import EXPLICIT_START, HISTORY_START, PRIV_START, ParkourRunner
 from src.tasks.velocity.config.go2.stairs import unitree_go2_stairs_env_cfg
@@ -183,25 +183,32 @@ class GapMdpTest(unittest.TestCase):
     obs, _, _, _ = self.wrapper.step(action)
     teacher = obs["teacher"]
     critic = obs["critic"]
-    self.assertEqual(teacher.shape, (4, 603))
+    self.assertEqual(teacher.shape, (4, 614))
     self.assertEqual(critic.shape, (4, 647))
-    self.assertEqual(gap.history.shape, (4, 10, 46))
     self.assertEqual(gap.privileged.shape, (4, 4))
     proprio = teacher[:, :PROPRIO]
-    torch.testing.assert_close(proprio, critic[:, :PROPRIO])
+    torch.testing.assert_close(proprio[:, :3], critic[:, :3])
+    torch.testing.assert_close(proprio[:, 3:6], gap.robot.data.projected_gravity_b)
+    torch.testing.assert_close(critic[:, 3:5], gap.rpy[:, :2])
+    torch.testing.assert_close(proprio[:, 6:], critic[:, 5:44])
     torch.testing.assert_close(proprio[:, HEADING_START:HEADING_END], gap.delta_yaw)
-    torch.testing.assert_close(proprio[:, 7], gap.command[:, 0])
+    torch.testing.assert_close(proprio[:, 8], gap.command[:, 0])
     joints = gap.action_term.target_ids
     joint_offsets = gap.robot.data.joint_pos[:, joints] - gap.robot.data.default_joint_pos[:, joints]
-    torch.testing.assert_close(proprio[:, 8:20], joint_offsets)
+    torch.testing.assert_close(proprio[:, 9:21], joint_offsets)
     torch.testing.assert_close(teacher[:, EXPLICIT_START:PRIV_START], 2 * gap.lin_vel_b)
     torch.testing.assert_close(teacher[:, PRIV_START:HISTORY_START], gap.privileged)
     torch.testing.assert_close(teacher[:, PROPRIO:HISTORY_START], critic[:, CRITIC_PROPRIO:CRITIC_HISTORY_START])
-    torch.testing.assert_close(critic[:, PROPRIO:CRITIC_PROPRIO], gap.contacts.float() - 0.5)
+    torch.testing.assert_close(critic[:, 44:48], gap.contacts.float() - 0.5)
     critic_history = critic[:, CRITIC_HISTORY_START:].reshape(4, 10, 46)
-    torch.testing.assert_close(teacher[:, HISTORY_START:], critic_history[..., :HISTORY_PROPRIO].flatten(1))
-    torch.testing.assert_close(critic_history[:, -1, HISTORY_PROPRIO:], previous["critic"][:, PROPRIO:CRITIC_PROPRIO])
-    expected_history = torch.cat((critic[:, :HEADING_START], critic[:, HEADING_END:CRITIC_PROPRIO]), dim=1)
+    actor_history = teacher[:, HISTORY_START:].reshape(4, 10, 43)
+    torch.testing.assert_close(actor_history[..., :3], critic_history[..., :3])
+    torch.testing.assert_close(actor_history[..., 6:], critic_history[..., 5:42])
+    torch.testing.assert_close(actor_history[:, -1, 3:6], previous["teacher"][:, 3:6])
+    torch.testing.assert_close(critic_history[:, -1, -4:], previous["critic"][:, 44:48])
+    expected_history = torch.cat((
+      critic[:, :CRITIC_HEADING_START], critic[:, CRITIC_HEADING_END:CRITIC_PROPRIO], proprio[:, 3:6],
+    ), dim=1)
     torch.testing.assert_close(gap.history[:, -1], expected_history)
 
   @torch.inference_mode()
@@ -262,7 +269,7 @@ class GapMdpTest(unittest.TestCase):
       runner.export_policy_to_onnx(directory)
       model = onnx.load(Path(directory) / "policy.onnx")
       onnx.checker.check_model(model)
-      self.assertEqual(model.graph.input[0].type.tensor_type.shape.dim[-1].dim_value, 603)
+      self.assertEqual(model.graph.input[0].type.tensor_type.shape.dim[-1].dim_value, 614)
     metadata = runner.get_policy_export_metadata("smoke")
     self.assertEqual(metadata["observation_names"], ["teacher"])
     self.assertEqual(metadata["joint_stiffness"], [20.0, 20.0, 40.0] * 4)
@@ -274,9 +281,11 @@ class GapMdpTest(unittest.TestCase):
     self.wrapper.step(torch.zeros_like(gap.action_term.raw_action))
     history = gap.history[1:].clone()
     observations = gap.observation[1:].clone()
+    actor_observations = gap.actor_observation[1:].clone()
     self.env.reset(env_ids=torch.tensor([0]))
     torch.testing.assert_close(gap.history[1:], history)
     torch.testing.assert_close(gap.observation[1:], observations)
+    torch.testing.assert_close(gap.actor_observation[1:], actor_observations)
 
 
 if __name__ == "__main__":
