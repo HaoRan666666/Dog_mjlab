@@ -8,6 +8,7 @@ from mjlab.managers.event_manager import EventTermCfg
 from mjlab.managers.metrics_manager import MetricsTermCfg
 from mjlab.managers.recorder_manager import RecorderTermCfg
 from mjlab.sensor import ContactMatch, ContactSensorCfg
+from mjlab.tasks.velocity.mdp import illegal_contact
 from mjlab.utils.lab_api.math import quat_from_matrix
 
 from src.perception.depth_camera import torso_from_optical_rotation
@@ -50,10 +51,18 @@ def unitree_go2_gap_crossing_depth_env_cfg(play: bool = False):
     },
   )
 
-  # Keep the original critic's contact sensor and add a filter only for the MDP.
+  # Keep the original critic's contact sensor and add task-specific filters.
   feet = next(sensor for sensor in cfg.scene.sensors if sensor.name == gap.FEET_CONTACT_SENSOR)
   assert isinstance(feet, ContactSensorCfg)
   feet.history_length = cfg.decimation
+  body_contact = ContactSensorCfg(
+    name="body_ground_touch",
+    primary=ContactMatch(mode="body", pattern="base_link", entity="robot"),
+    secondary=ContactMatch(mode="body", pattern="terrain"),
+    fields=("found", "force"),
+    reduce="maxforce",
+    history_length=cfg.decimation,
+  )
   cfg.scene.sensors += (
     ContactSensorCfg(
       name=gap.BOTTOM_CONTACT_SENSOR,
@@ -62,7 +71,9 @@ def unitree_go2_gap_crossing_depth_env_cfg(play: bool = False):
       fields=("found", "force"),
       reduce="maxforce",
       history_length=cfg.decimation,
-  ),)
+    ),
+    body_contact,
+  )
   cfg.terminations.update({
     gap.BOTTOM_TERM: TerminationTermCfg(func=gap.gap_bottom_contact),
     gap.SUCCESS_TERM: TerminationTermCfg(func=gap.gap_success),
@@ -77,7 +88,9 @@ def unitree_go2_gap_crossing_depth_env_cfg(play: bool = False):
     "goal_progress": RewardTermCfg(func=gap.goal_progress, weight=2.0),
     "edge_clearance": RewardTermCfg(func=gap.edge_clearance_cost, weight=-0.25),
     "stable_landing": RewardTermCfg(func=gap.stable_landing_bonus, weight=50.0),
-    "nonfoot_ground_contact": RewardTermCfg(func=gap.nonfoot_ground_contact, weight=-3.0),
+    "body_ground_contact": RewardTermCfg(
+      func=illegal_contact, weight=-3.0, params={"sensor_name": body_contact.name},
+    ),
     "gap_success": RewardTermCfg(func=gap.success_bonus, weight=500.0),
     "joint_torques_l2": RewardTermCfg(func=env_mdp.joint_torques_l2, weight=-2.0e-5),
   })

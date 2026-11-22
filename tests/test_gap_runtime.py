@@ -10,7 +10,9 @@ from mjlab.tasks.registry import load_env_cfg
 
 from src.perception import make_env
 from src.tasks.velocity.config.go2.gap_crossing_depth import GAP_TASK_ID
-from src.tasks.velocity.mdp.gap_navigation import BOTTOM_TERM, SUCCESS_TERM, gap_goal
+from src.tasks.velocity.mdp.gap_navigation import (
+  BOTTOM_TERM, SUCCESS_TERM, gap_goal, nonfoot_ground_contact,
+)
 from src.terrains.gap import GAP_DEPTH, GAP_LEVEL_WIDTHS
 
 
@@ -70,21 +72,26 @@ class GapRuntimeTest(unittest.TestCase):
       self.assertTrue(env.termination_manager.get_term(BOTTOM_TERM).item())
       self.assertFalse(env.termination_manager.get_term(SUCCESS_TERM).item())
 
-      env.reset()
-      target = goal.goal_w[0]
-      folded = goal.robot.data.default_joint_pos.clone()
       thighs, _ = goal.robot.find_joints(".*thigh_joint")
       calves, _ = goal.robot.find_joints(".*calf_joint")
-      folded[:, thighs] = 1.30
-      folded[:, calves] = -2.60
-      goal.robot.write_joint_state_to_sim(folded, torch.zeros_like(folded))
-      place(target[0].item(), target[1].item(), 0.10, goal.goal_heading_w[0].item())
-      folded_actions = (folded - goal.robot.data.default_joint_pos) / cfg.actions["joint_pos"].scale
-      _, _, terminated, _, _ = env.step(folded_actions)
-      self.assertFalse(terminated.item())
-      terms = dict(env.reward_manager.get_active_iterable_terms(0))
-      self.assertEqual(terms["nonfoot_ground_contact"][0], -3.0)
-      self.assertEqual(terms["stable_landing"][0], 0.0)
+      # Extended thighs put the knees on the ground. Folding the thighs
+      # further lowers the torso onto the platform.
+      for thigh_angle, height, body_penalty in ((0.0, 0.20, 0.0), (1.30, 0.10, -3.0)):
+        env.reset()
+        target = goal.goal_w[0]
+        default = goal.robot.data.default_joint_pos
+        folded = default.clone()
+        folded[:, thighs] = thigh_angle
+        folded[:, calves] = -2.60
+        goal.robot.write_joint_state_to_sim(folded, torch.zeros_like(folded))
+        place(target[0].item(), target[1].item(), height, goal.goal_heading_w[0].item())
+        folded_actions = (folded - default) / cfg.actions["joint_pos"].scale
+        _, _, terminated, _, _ = env.step(folded_actions)
+        self.assertFalse(terminated.item())
+        self.assertTrue(nonfoot_ground_contact(env).item())
+        terms = dict(env.reward_manager.get_active_iterable_terms(0))
+        self.assertEqual(terms["body_ground_contact"][0], body_penalty)
+        self.assertEqual(terms["stable_landing"][0], 0.0)
 
       env.reset()
       target = goal.goal_w[0]
