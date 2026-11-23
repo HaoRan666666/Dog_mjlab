@@ -6,7 +6,7 @@ from pathlib import Path
 
 import torch
 
-from src.parkour_student.checkpoint import load_student
+from src.parkour_student.checkpoint import checkpoint_depth_cfg, load_student
 from src.parkour_student.environment import ParkourDepthEnv, student_env_cfg
 from src.parkour_student.policy import StudentController
 from src.tasks.extreme_parkour.mdp import state
@@ -16,8 +16,11 @@ LANDING_WINDOW_S = 0.2
 
 
 def evaluate(args):
-  model, _ = load_student(args.checkpoint_file, args.device)
-  cfg = student_env_cfg(num_envs=args.num_envs, seed=args.seed, columns=args.columns, speed=args.speed)
+  model, payload = load_student(args.checkpoint_file, args.device)
+  cfg = student_env_cfg(
+    num_envs=args.num_envs, seed=args.seed, columns=args.columns, speed=args.speed,
+    depth_cfg=checkpoint_depth_cfg(payload),
+  )
   cfg.auto_reset = False
   cfg.curriculum["parkour"].params["update_levels"] = False
   env = ParkourDepthEnv(cfg, args.device)

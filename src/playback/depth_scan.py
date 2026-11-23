@@ -23,7 +23,8 @@ class DepthScanViserViewer(DepthViserViewer):
         "**Blue:** full camera view. **Green:** crop retained by Actor.\n\n"
         "Lines and dots sample every 4 pixels. **Red:** no hit within optical depth range. "
         "**Orange:** camera origin. Wire outlines show the far plane, even behind obstacles.\n\n"
-        "Current rays for the selected environment; Actor history can be delayed by one step."
+        "Rays show the selected environment's current camera pose. "
+        "The Actor can receive delayed depth frames."
       )
 
     @toggle.on_update

@@ -66,7 +66,7 @@ flowchart TD
 | --- | --- |
 | Go2 输入 | 继承已训练模型的 614D Actor 契约与 100D Backbone。45D 本体使用投影重力，足端接触维度已从当前和历史 Actor 观测剔除 |
 | 相机后端 | 用 Go2 根部 Warp 碰撞几何射线替代 Isaac Gym 渲染深度，取地形 group 0，避免基座前方外形进入射线图。两种后端的遮挡和像素值可能不同 |
-| 相机标定 | 保留 106×60 原始采样、水平 FOV 87°、机身偏移 `(0.27, 0, 0.03)` m、每环境创建时独立均匀采样 ±5° pitch。垂直 FOV 由宽高比推导 |
+| 相机标定 | 新训练相对机身固定向下俯视 30°。保留 106×60 原始采样、水平 FOV 87° 和机身偏移 `(0.27, 0, 0.03)` m。垂直 FOV 由宽高比推导 |
 | 深度预处理 | 射线欧氏距离转光轴 Z，未命中用 2 m，裁到 0–2 m，去掉底部 2 行、左右各 4 列，双三次插值到 58×87，再做 `z / 2 - 0.5`。裁切在插值之前，因此边缘可微量越出标称值域。PyTorch 双三次插值使用 `align_corners=False` 且关闭 antialias，按官方发布时期的张量默认值处理 |
 | 采样 | 对 Actor 可见的相机图每 5 个控制步更新，50 Hz 控制下为 10 Hz，使用双帧缓存中上一帧。底层 MJLab sensing 仍随控制步调用。reset 行立即用新一集首帧填满缓存并更新 GRU，避免跨集使用旧图 |
 | 循环状态 | 显式维护每环境的 `[1,N,512]` 隐状态和 34D 输出。部分 reset 只重置相应行。每轮反传后同时 detach 隐状态和旧视觉输出 |
@@ -90,6 +90,8 @@ STUDENT_RUN=logs/rsl_rl/go2_extreme_parkour_gap_student/gap_phase2
 
 默认每 100 轮及最后一轮写入 `model_<迭代>.pt`，每轮写入 `metrics.jsonl`。续训在同配置下追加 `--resume "$STUDENT_RUN/model_5000.pt"`，将 `--iterations` 设为大于 5000 的目标值，`--log-dir` 指定新的运行目录。
 
+新训练使用固定俯视 30°。续训、播放和评估从 Student checkpoint 恢复相机标定，旧 checkpoint 沿用原来的 0° 标称角及 ±5° 安装随机化。
+
 ## 播放
 
 ```bash
@@ -103,6 +105,8 @@ STUDENT=logs/rsl_rl/go2_extreme_parkour_gap_student/gap_phase2/model_5000.pt
 固定等级时只生成一块该等级赛道。未指定等级时播放场景每个等级生成一块。速度单位 m/s，省略 `--speed` 时沿用 Gap 命令采样范围。Viser 默认端口为 8080。无显示或浏览器时可使用 `--viewer headless --steps 200`。
 
 `--show-depth-images` 在 Viser 的 **Depth images** 面板中显示原始射线深度、最新预处理帧和 **Actor input (58×87)**。Actor input 来自策略实际读到的缓存，包含一帧相机延迟。灰度转换只用于页面显示。
+
+追加 `--show-depth-rays` 可在 3D 场景中显示当前相机的抽样射线，通过 **Depth scan → Show scan** 开关控制。蓝色轮廓是完整视野，绿色轮廓是保留的裁剪区域，红色射线表示在有效深度范围内未命中。
 
 ## 六沟壑评估
 

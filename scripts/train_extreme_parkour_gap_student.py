@@ -8,8 +8,8 @@ from pathlib import Path
 
 import torch
 
-from src.parkour_student.checkpoint import load_student, load_teacher, save_student
-from src.parkour_student.environment import ParkourDepthEnv, student_env_cfg
+from src.parkour_student.checkpoint import checkpoint_depth_cfg, load_student, load_teacher, save_student
+from src.parkour_student.environment import DEFAULT_DEPTH_CFG, ParkourDepthEnv, student_env_cfg
 from src.parkour_student.policy import ParkourStudent
 from src.parkour_student.training import DistillationConfig, Distiller
 
@@ -50,6 +50,7 @@ def main():
   log_dir.mkdir(parents=True, exist_ok=False)
   env_cfg = student_env_cfg(
     num_envs=cfg.num_envs, seed=cfg.seed, columns=cfg.columns, nconmax=cfg.nconmax,
+    depth_cfg=checkpoint_depth_cfg(payload) if payload else DEFAULT_DEPTH_CFG,
   )
   env = ParkourDepthEnv(env_cfg, args.device)
   try:
@@ -72,7 +73,7 @@ def main():
         stream.flush()
         if iteration % args.save_interval == 0 or iteration == args.iterations:
           path = log_dir / f"model_{iteration}.pt"
-          save_student(path, student, distiller.optimizer, asdict(cfg), iteration, teacher_hash)
+          save_student(path, student, distiller.optimizer, asdict(cfg), iteration, teacher_hash, depth_cfg=env_cfg.pb_depth)
           print(f"Saved {path}", flush=True)
   finally:
     env.close()

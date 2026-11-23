@@ -37,14 +37,14 @@ class ParkourDepthConfig(DirectDepthConfig):
   num_output_frames: int = 1
   position_error: float = 0.0
   angle_error_rad: float = 0.0
-  angle_error_rpy_rad: tuple[float, float, float] = (0.0, math.radians(5), 0.0)
+  angle_error_rpy_rad: tuple[float, float, float] = (0.0, 0.0, 0.0)
   installation_frame: str = "camera_link"
   include_geom_groups: tuple[int, ...] = (0,)
   exclude_parent_body: bool = True
   mount_body: str = "base_link"
   mount_pos: tuple[float, float, float] = (0.27, 0.0, 0.03)
   optical_quat_torso_xyzw: tuple[float, float, float, float] = tuple(
-    rotation_matrix_to_xyzw(torso_from_optical_rotation(0)).tolist()
+    rotation_matrix_to_xyzw(torso_from_optical_rotation(30)).tolist()
   )
 
   @property
@@ -58,6 +58,14 @@ class ParkourDepthConfig(DirectDepthConfig):
       raise ValueError("Parkour depth requires one 58x87 output and a two-frame ring.")
     if (self.min_distance, self.max_distance) != (0.0, 2.0) or self.noise_profile != "none":
       raise ValueError("Parkour depth requires the official 0–2 m profile with zero noise.")
+
+
+DEFAULT_DEPTH_CFG = ParkourDepthConfig()
+ORIGINAL_DEPTH_CFG = replace(
+  DEFAULT_DEPTH_CFG,
+  angle_error_rpy_rad=(0.0, math.radians(5), 0.0),
+  optical_quat_torso_xyzw=tuple(rotation_matrix_to_xyzw(torso_from_optical_rotation(0)).tolist()),
+)
 
 
 class ParkourDepthRuntime(DirectDepthRuntime):
@@ -128,7 +136,7 @@ class ParkourDepthEnv(DepthObservationEnv):
     self.observation_space = batch_space(self.single_observation_space, self.num_envs)
 
   def _reset_idx(self, env_ids):
-    # The official camera pitch is sampled at creation and persists across episodes.
+    # Keep the mounting pose across episodes, including the original randomized calibration.
     ManagerBasedRlEnv._reset_idx(self, env_ids)
     self._depth_reset_ids = env_ids
 
@@ -159,6 +167,7 @@ class ParkourDepthEnv(DepthObservationEnv):
 def student_env_cfg(
   *, num_envs: int, seed: int, play: bool = False, columns: int | None = None,
   terrain_level: int | None = None, speed: float | None = None, nconmax: int | None = None,
+  depth_cfg: ParkourDepthConfig = DEFAULT_DEPTH_CFG,
 ) -> DepthObservationEnvCfg:
   base = gap_teacher_env_cfg(play=play, columns=columns)
   base.seed = seed
@@ -185,5 +194,5 @@ def student_env_cfg(
   )
   return DepthObservationEnvCfg(
     **{entry.name: getattr(base, entry.name) for entry in fields(base)},
-    pb_depth=ParkourDepthConfig(), depth_noise=False,
+    pb_depth=depth_cfg, depth_noise=False,
   )

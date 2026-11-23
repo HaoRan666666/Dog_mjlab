@@ -14,7 +14,7 @@ from src.tasks.extreme_parkour.config import gap_teacher_runner_cfg
 from src.tasks.extreme_parkour.mdp import HISTORY, HISTORY_PROPRIO, OBS_DIM, PROPRIO
 from src.tasks.extreme_parkour.rl import ParkourActor
 
-from .environment import CAMERA_INTERVAL, IMAGE_SHAPE, ParkourDepthConfig
+from .environment import CAMERA_INTERVAL, DEFAULT_DEPTH_CFG, IMAGE_SHAPE, ORIGINAL_DEPTH_CFG, ParkourDepthConfig
 from .policy import DEPTH_OUTPUT, HIDDEN, TERRAIN_LATENT, YAW_SCALE, YAW_SLICE, YAW_THRESHOLD, ParkourStudent
 
 FORMAT = "extreme_parkour_gap_student"
@@ -23,13 +23,23 @@ CONTRACT = {
   "actor_observation": OBS_DIM, "proprio": PROPRIO, "history": (HISTORY, HISTORY_PROPRIO),
   "actor_input": 100, "actions": 12, "depth_image": IMAGE_SHAPE, "depth_dtype": "float32",
   "depth_interval": CAMERA_INTERVAL, "depth_delay_frames": 1, "depth_output": DEPTH_OUTPUT,
-  "depth_camera": asdict(ParkourDepthConfig()),
   "terrain_latent": TERRAIN_LATENT, "gru_hidden": HIDDEN, "velocity_dim": 3,
   "velocity": "true_scaled", "estimator": "frozen_in_student_actor",
   "yaw_slice": (YAW_SLICE.start, YAW_SLICE.stop), "yaw_scale": YAW_SCALE,
   "training_yaw": "signed_lt_then_detached_prediction_else_truth", "yaw_threshold": YAW_THRESHOLD,
   "play_yaw": "prediction",
 }
+
+
+def _contract(depth_cfg: ParkourDepthConfig) -> dict:
+  return {**CONTRACT, "depth_camera": asdict(depth_cfg)}
+
+
+def checkpoint_depth_cfg(payload: dict) -> ParkourDepthConfig:
+  for depth_cfg in (DEFAULT_DEPTH_CFG, ORIGINAL_DEPTH_CFG):
+    if payload.get("contract") == _contract(depth_cfg):
+      return depth_cfg
+  raise ValueError("Student checkpoint observation, camera or yaw contract differs.")
 
 
 def new_actor() -> ParkourActor:
@@ -73,8 +83,7 @@ def load_student(path: Path, device: str) -> tuple[ParkourStudent, dict]:
   payload = torch.load(path, map_location="cpu", weights_only=True)
   if not isinstance(payload, dict) or payload.get("format") != FORMAT or payload.get("version") != VERSION:
     raise ValueError("Expected a version-1 Extreme Parkour Gap Student checkpoint.")
-  if payload.get("contract") != CONTRACT:
-    raise ValueError("Student checkpoint observation, camera or yaw contract differs.")
+  checkpoint_depth_cfg(payload)
   if type(payload.get("iteration")) is not int or payload["iteration"] < 1:
     raise ValueError("Invalid Student training iteration.")
   if not isinstance(payload.get("teacher_sha256"), str) or not re.fullmatch("[0-9a-f]{64}", payload["teacher_sha256"]):
@@ -87,9 +96,12 @@ def load_student(path: Path, device: str) -> tuple[ParkourStudent, dict]:
   return model.to(device), payload
 
 
-def save_student(path: Path, model: ParkourStudent, optimizer, training: dict, iteration: int, teacher_hash: str):
+def save_student(
+  path: Path, model: ParkourStudent, optimizer, training: dict, iteration: int, teacher_hash: str,
+  *, depth_cfg: ParkourDepthConfig = DEFAULT_DEPTH_CFG,
+):
   payload = {
-    "format": FORMAT, "version": VERSION, "contract": CONTRACT,
+    "format": FORMAT, "version": VERSION, "contract": _contract(depth_cfg),
     "student_actor_state_dict": model.actor.state_dict(),
     "depth_encoder_state_dict": model.depth_encoder.state_dict(),
     "optimizer_state_dict": optimizer.state_dict(), "training": training,

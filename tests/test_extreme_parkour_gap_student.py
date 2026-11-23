@@ -9,8 +9,10 @@ import unittest
 import torch
 
 from src.playback.depth_images import depth_snapshot
-from src.parkour_student.checkpoint import load_student, load_teacher, new_actor, save_student
-from src.parkour_student.environment import CAMERA_INTERVAL, IMAGE_SHAPE, ParkourDepthEnv, student_env_cfg
+from src.parkour_student.checkpoint import checkpoint_depth_cfg, load_student, load_teacher, new_actor, save_student
+from src.parkour_student.environment import (
+  CAMERA_INTERVAL, DEFAULT_DEPTH_CFG, IMAGE_SHAPE, ORIGINAL_DEPTH_CFG, ParkourDepthEnv, student_env_cfg,
+)
 from src.parkour_student.policy import ParkourStudent, StudentController, YAW_SLICE, yaw_ok
 from src.parkour_student.training import DistillationConfig, Distiller, l2_distance, yaw_distances
 
@@ -175,6 +177,7 @@ class ParkourStudentTest(unittest.TestCase):
     save_student(student_file, student, opt, asdict(DistillationConfig()), 2, digest)
     recovered, payload = load_student(student_file, "cpu")
     assert payload["iteration"] == 2 and payload["teacher_sha256"] == digest
+    assert checkpoint_depth_cfg(payload) == DEFAULT_DEPTH_CFG
     obs = observations(1)
     torch.testing.assert_close(StudentController(student)(obs), StudentController(recovered)(obs))
     with self.assertRaisesRegex(ValueError, "Teacher checkpoint"):
@@ -190,6 +193,9 @@ class ParkourStudentTest(unittest.TestCase):
     torch.save(payload, student_file)
     with self.assertRaisesRegex(ValueError, "contract"):
       load_student(student_file, "cpu")
+    save_student(student_file, student, opt, asdict(DistillationConfig()), 2, digest, depth_cfg=ORIGINAL_DEPTH_CFG)
+    _, original_payload = load_student(student_file, "cpu")
+    assert checkpoint_depth_cfg(original_payload) == ORIGINAL_DEPTH_CFG
 
 
   def test_distillation_steps_with_student_actions(self):
@@ -238,6 +244,10 @@ class ParkourStudentTest(unittest.TestCase):
       image, counters = obs["depth_image"], obs["depth_frame_info"]
       assert image.shape == (2, 1, 58, 87) and image.dtype == torch.float32
       assert torch.isfinite(image).all() and image.std() > 0
+      rays = env.depth_sensor._cached_world_rays.reshape(2, 60, 106, 3)
+      optical_axis = rays[:, 29:31, 52:54].mean(dim=(1, 2))
+      pitch = torch.rad2deg(torch.atan2(-optical_axis[:, 2], optical_axis[:, :2].norm(dim=1)))
+      torch.testing.assert_close(pitch, torch.full_like(pitch, 30.0), atol=1e-4, rtol=0)
       for _ in range(CAMERA_INTERVAL - 1):
         obs, *_ = env.step(torch.zeros(2, 12))
         torch.testing.assert_close(obs["depth_frame_info"], counters)
