@@ -10,9 +10,9 @@
 | [`src/parkour_student/policy.py`](../src/parkour_student/policy.py) | 官方视觉网络、Actor 注入、yaw 逻辑和逐环境 GRU 状态 |
 | [`src/parkour_student/checkpoint.py`](../src/parkour_student/checkpoint.py) | Teacher 严格读取、Student 格式与输入契约、原子保存及校验 |
 | [`src/parkour_student/training.py`](../src/parkour_student/training.py) | Student 在线采样、Teacher 动作监督、联合 Adam 更新和续训校验 |
-| [`scripts/train_extreme_parkour_gap_student.py`](../scripts/train_extreme_parkour_gap_student.py) | 训练、保存和续训入口 |
-| [`scripts/play_extreme_parkour_gap_student.py`](../scripts/play_extreme_parkour_gap_student.py) | Viser、MuJoCo native 和 headless 播放，可固定速度与等级 |
-| [`scripts/eval_extreme_parkour_gap_student.py`](../scripts/eval_extreme_parkour_gap_student.py) | 固定 L0–L9 的六沟壑评估 |
+| [`scripts/extreme_parkour_gap_student/train.py`](../scripts/extreme_parkour_gap_student/train.py) | 训练、保存和续训入口 |
+| [`scripts/extreme_parkour_gap_student/play.py`](../scripts/extreme_parkour_gap_student/play.py) | Viser、MuJoCo native 和 headless 播放，可固定速度与等级 |
+| [`scripts/extreme_parkour_gap_student/eval.py`](../scripts/extreme_parkour_gap_student/eval.py) | 固定 L0–L9 的六沟壑评估 |
 | [`tests/test_extreme_parkour_gap_student.py`](../tests/test_extreme_parkour_gap_student.py) | 观测、梯度、时序、checkpoint 和仿真相机回归 |
 
 ## 数据流
@@ -83,7 +83,7 @@ flowchart TD
 TEACHER=logs/rsl_rl/go2_extreme_parkour_gap_teacher/2026-11-23_02-03-30_gap_teacher_stairs_dr/model_1700.pt
 STUDENT_RUN=logs/rsl_rl/go2_extreme_parkour_gap_student/gap_phase2
 
-./scripts/run_python.sh scripts/train_extreme_parkour_gap_student.py \
+./scripts/run_python.sh scripts/extreme_parkour_gap_student/train.py \
   --teacher-checkpoint "$TEACHER" --device cuda:0 --num-envs 32 \
   --steps-per-env 120 --nconmax 48 --iterations 5000 --log-dir "$STUDENT_RUN"
 ```
@@ -97,7 +97,7 @@ STUDENT_RUN=logs/rsl_rl/go2_extreme_parkour_gap_student/gap_phase2
 ```bash
 STUDENT=logs/rsl_rl/go2_extreme_parkour_gap_student/gap_phase2/model_5000.pt
 
-./scripts/run_python.sh scripts/play_extreme_parkour_gap_student.py \
+./scripts/run_python.sh scripts/extreme_parkour_gap_student/play.py \
   --checkpoint-file "$STUDENT" --device cuda:0 --viewer viser --show-depth-images \
   --speed 0.65 --terrain-level 4
 ```
@@ -111,7 +111,7 @@ STUDENT=logs/rsl_rl/go2_extreme_parkour_gap_student/gap_phase2/model_5000.pt
 ## 六沟壑评估
 
 ```bash
-./scripts/run_python.sh scripts/eval_extreme_parkour_gap_student.py \
+./scripts/run_python.sh scripts/extreme_parkour_gap_student/eval.py \
   --checkpoint-file "$STUDENT" --device cuda:0 \
   --num-envs 40 --columns 40 --levels 0 1 2 3 4 5 6 7 8 9 \
   --episodes-per-level 40 --seed 42 --output "$STUDENT_RUN/eval_seed42.json"
@@ -133,7 +133,7 @@ OMP_NUM_THREADS=2 ./scripts/run_python.sh -m unittest discover \
 CPU 冒烟测试用 4 个环境、1 列地形，每轮 120 个控制步。第 2 轮保存后重新读取 Student 与 Adam 状态，再完成第 3 轮。FPS 是每秒完成的环境控制步数，包含反向传播。所有记录中的损失和梯度为有限值。该次测试使用 CPU，CUDA 峰值显存字段为 `null`，正式 CUDA 显存和吞吐尚未实测。
 
 ```bash
-OMP_NUM_THREADS=2 ./scripts/run_python.sh scripts/train_extreme_parkour_gap_student.py \
+OMP_NUM_THREADS=2 ./scripts/run_python.sh scripts/extreme_parkour_gap_student/train.py \
   --teacher-checkpoint "$TEACHER" --device cpu --num-envs 4 --columns 1 \
   --steps-per-env 120 --nconmax 48 --iterations 2
 ```

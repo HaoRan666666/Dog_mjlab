@@ -87,7 +87,7 @@
 TensorBoard 记录 `Curriculum/parkour/mean_level`、升降级数量和 `L0` 至 `L9` 的累计样本数、六沟成功率及平均连续过沟数。正式模型可在独立种子上固定等级评估，输出各级实际计入的回合数、六沟成功率、通过至少 N 道沟的比例和官方 waypoint 完成率。
 
 ```bash
-./scripts/run_python.sh scripts/eval_extreme_parkour_gap_teacher.py \
+./scripts/run_python.sh scripts/extreme_parkour_gap_teacher/eval.py \
   --checkpoint-file logs/rsl_rl/go2_extreme_parkour_gap_teacher/<run>/model_14999.pt \
   --seed 42 --num-envs 40 --episodes-per-level 100 \
   --output logs/extreme_parkour_teacher/eval_seed42.json

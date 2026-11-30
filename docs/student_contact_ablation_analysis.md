@@ -10,7 +10,7 @@
 |---|---|
 | Gap Teacher | ID 为 `Unitree-Go2-Extreme-Parkour-Gap-Teacher`。任务将 `teacher` 和 `critic` 分给 `ParkourActor` 与普通 MLP Critic，算法是 `ParkourPPO`，运行器是 `ParkourRunner`。 [任务 ID L25](../src/tasks/extreme_parkour/config.py#L25) · [RL 配置 L95](../src/tasks/extreme_parkour/config.py#L95) · [注册 L8](../src/tasks/extreme_parkour/__init__.py#L8) |
 | Gap Student | 当前分支无已注册的 ID、入口脚本、核心实现或专用评估器。通用 `run_train.sh` 和 `run_play.sh` 只能选择注册表中的任务。 [任务包导入 L1](../src/tasks/__init__.py#L1) · [训练任务选择 L174](../scripts/train.py#L174) · [播放任务选择 L257](../scripts/play.py#L257) |
-| 当前有效入口 | `run_train.sh` 转发到 `scripts/train.py`。训练脚本创建环境和 runner，调用 `runner.learn()`。`run_play.sh` 转发到 `scripts/play.py`，由任务 runner 严格加载 Actor 后取推理策略。六沟评估脚本固定构建 Teacher。 [训练 Shell L4](../run_train.sh#L4) · [训练 Python L95](../scripts/train.py#L95) · [播放 Shell L4](../run_play.sh#L4) · [播放加载 L187](../scripts/play.py#L187) · [评估 L20](../scripts/eval_extreme_parkour_gap_teacher.py#L20) |
+| 当前有效入口 | `run_train.sh` 转发到 `scripts/train.py`。训练脚本创建环境和 runner，调用 `runner.learn()`。`run_play.sh` 转发到 `scripts/play.py`，由任务 runner 严格加载 Actor 后取推理策略。六沟评估脚本固定构建 Teacher。 [训练 Shell L4](../run_train.sh#L4) · [训练 Python L95](../scripts/train.py#L95) · [播放 Shell L4](../run_play.sh#L4) · [播放加载 L187](../scripts/play.py#L187) · [评估 L20](../scripts/extreme_parkour_gap_teacher/eval.py#L20) |
 | 本地深度任务 | `Unitree-Go2-Stairs-Depth` 使用 PPO，输入为 135 维本体和两帧 `23×44` 深度图，经共享 CNN 和 GRU 产生 256 维视觉特征。它可提供相机接线参考，网络和训练逻辑与官方 Parkour Student 不同。 [台阶任务注册 L10](../src/tasks/velocity/config/go2/__init__.py#L10) · [深度任务 L46](../src/tasks/velocity/config/go2/stairs_depth.py#L46) · [编码器 L26](../src/tasks/velocity/rl/depth_encoder.py#L26) · [观测说明 L85](depth_camera.md#L85) |
 | 官方 Phase 2 入口 | 官方任务 ID 是 `a1`，训练与播放各自通过 `--use_camera` 启用视觉分支。训练入口创建 runner 后执行 `learn`，相机模式绑定 `learn_vision`。 [官方注册 L52](https://github.com/chengxuxin/extreme-parkour/blob/d2ffe27/legged_gym/legged_gym/envs/__init__.py#L52) · [官方训练 L42](https://github.com/chengxuxin/extreme-parkour/blob/d2ffe27/legged_gym/legged_gym/scripts/train.py#L42) · [官方运行器 L111](https://github.com/chengxuxin/extreme-parkour/blob/d2ffe27/rsl_rl/rsl_rl/runners/on_policy_runner.py#L111) |
 
@@ -124,7 +124,7 @@ flowchart TD
 | `src/tasks/extreme_parkour/__init__.py`、`config.py` | 在现有 L8 注册和 L47/L95 配置旁接入独立 Student 任务、相机和 Student 专用配置字段。现有 Teacher ID 和训练入口可原样作为 Phase 1；消费固定 Teacher checkpoint 时使用明确的独立加载配置。 |
 | `src/tasks/extreme_parkour/mdp.py` | 以 L264 的快照和 L313 的读取接口为观测契约锚点。使用核实过的 647 维来源构建兼容接口时，可在 Student 侧读取 L317 Critic 快照并独立复制，避免对 L264 的环境拼接、奖励和地形做全局屏蔽。 |
 | Student 专用实现，接入 `src/tasks/extreme_parkour/rl.py` 的现有模型边界 | L37 的 Actor、L119 的 Teacher PPO、L241 的 Teacher 推理可作为对照。将视觉前向、Teacher 权重复制和视觉 rollout 放在 Student 专用模块，复用公共 runner 入口。使统一屏蔽入口在视觉融合之前执行，Student 的推理与训练复用它。官方参考点是上游 `on_policy_runner.py` L248/L498、`depth_backbone.py` L6 和 `ppo.py` L325。 |
-| `src/perception/depth_observation.py`、`scripts/play.py`、现有 Gap 评估器 | 相机接线复用 L35 与 L72 的 reset/step 适配。播放 L187 复用任务 runner，L205 的楼梯专用导出元数据需单独处理 Student。评估可复用 `scripts/eval_extreme_parkour_gap_teacher.py` L39 的按级循环与统计；Student 需要自己的策略加载入口和与训练一致的深度环境构造。 |
+| `src/perception/depth_observation.py`、`scripts/play.py`、现有 Gap 评估器 | 相机接线复用 L35 与 L72 的 reset/step 适配。播放 L187 复用任务 runner，L205 的楼梯专用导出元数据需单独处理 Student。评估可复用 `scripts/extreme_parkour_gap_teacher/eval.py` L39 的按级循环与统计；Student 需要自己的策略加载入口和与训练一致的深度环境构造。 |
 | `tests/test_extreme_parkour_gap_teacher.py` 与后续 Student 专用测试 | L179 的观测切片和 L279 的部分重置测试作为 Teacher 回归证据。以独立 Student 测试验证屏蔽、复制、特权干预及推理一致性。 |
 
 ## 6. 验证与启动命令
@@ -157,4 +157,4 @@ python train.py --task a1 --exptid "$STUDENT_RUN" --device cuda:0 \
 python play.py --task a1 --exptid "$STUDENT_RUN" --delay --use_camera
 ```
 
-**跨沟评估。** 现有 `scripts/eval_extreme_parkour_gap_teacher.py` 支持 `--seed`、`--levels`、`--columns`、`--episodes-per-level` 和 `--output`，只会构建 Teacher。移植 Student 后，建议保留同一按级协议，对屏蔽开关两组使用相同冻结 Teacher、未见地形种子、等级 L0–L9、列分布、速度命令与相机配置，只让 Student 动作驱动环境。每级记录实际结束回合数、六沟成功率、连续跨沟均值、至少通过 N 道沟的比例和第 8 个 waypoint 完成率。当前六沟成功判据要求每沟四脚先后在对岸的允许区域接触且基座过远沿并高于 `z=0`，与 waypoint 完成率分别报告。接触传感器继续作为评估真值使用。 [评估循环 L39](../scripts/eval_extreme_parkour_gap_teacher.py#L39) · [计数判据 L217](../src/tasks/extreme_parkour/mdp.py#L217) · [回合统计 L389](../src/tasks/extreme_parkour/mdp.py#L389)
+**跨沟评估。** 现有 `scripts/extreme_parkour_gap_teacher/eval.py` 支持 `--seed`、`--levels`、`--columns`、`--episodes-per-level` 和 `--output`，只会构建 Teacher。移植 Student 后，建议保留同一按级协议，对屏蔽开关两组使用相同冻结 Teacher、未见地形种子、等级 L0–L9、列分布、速度命令与相机配置，只让 Student 动作驱动环境。每级记录实际结束回合数、六沟成功率、连续跨沟均值、至少通过 N 道沟的比例和第 8 个 waypoint 完成率。当前六沟成功判据要求每沟四脚先后在对岸的允许区域接触且基座过远沿并高于 `z=0`，与 waypoint 完成率分别报告。接触传感器继续作为评估真值使用。 [评估循环 L39](../scripts/extreme_parkour_gap_teacher/eval.py#L39) · [计数判据 L217](../src/tasks/extreme_parkour/mdp.py#L217) · [回合统计 L389](../src/tasks/extreme_parkour/mdp.py#L389)

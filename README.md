@@ -26,6 +26,8 @@ uv sync --locked
 
 原有 Python 入口保留，例如在干净环境中仍可运行 `uv run --no-sync python scripts/train.py Unitree-Go2-Flat`；日常使用以下 Shell 启动方式以隔离环境。
 
+沟壑任务的专用脚本按任务存放。Gap Student 的训练、播放和评估入口位于 `scripts/extreme_parkour_gap_student/`，Gap Teacher 的专用评估入口位于 `scripts/extreme_parkour_gap_teacher/`。用法见 [Student 训练与播放](docs/extreme_parkour_gap_student.md) 和 [Teacher 评估](docs/extreme_parkour_deviations.md)。
+
 ## 训练
 
 | 任务 | 场景 | 日志目录（位于 `logs/rsl_rl/`） |
