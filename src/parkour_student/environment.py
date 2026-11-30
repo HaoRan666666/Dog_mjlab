@@ -167,15 +167,27 @@ class ParkourDepthEnv(DepthObservationEnv):
 def student_env_cfg(
   *, num_envs: int, seed: int, play: bool = False, columns: int | None = None,
   terrain_level: int | None = None, speed: float | None = None, nconmax: int | None = None,
-  depth_cfg: ParkourDepthConfig = DEFAULT_DEPTH_CFG,
+  depth_cfg: ParkourDepthConfig = DEFAULT_DEPTH_CFG, stones: bool = False,
 ) -> DepthObservationEnvCfg:
-  base = gap_teacher_env_cfg(play=play, columns=columns)
+  if stones:
+    from src.tasks.extreme_parkour.stones.config import stones_teacher_env_cfg
+    from src.terrains.extreme_parkour_stones import original_target, training_curriculum
+
+    if terrain_level is not None and not 0 <= terrain_level < len(training_curriculum):
+      raise ValueError(f"Stones terrain level must be between 0 and {len(training_curriculum) - 1}.")
+    base = stones_teacher_env_cfg(
+      play=play, columns=1 if columns is None else columns,
+      curriculum=not play and terrain_level is None,
+      target=original_target if terrain_level is None else training_curriculum[terrain_level],
+    )
+  else:
+    base = gap_teacher_env_cfg(play=play, columns=columns)
   base.seed = seed
   base.scene.num_envs = num_envs
   terrain = base.scene.terrain
   assert terrain is not None and terrain.terrain_generator is not None
   terrain.terrain_generator.seed = seed
-  if terrain_level is not None:
+  if not stones and terrain_level is not None:
     if not 0 <= terrain_level < LEVELS:
       raise ValueError(f"Terrain level must be between 0 and {LEVELS - 1}.")
     base.commands["parkour"].fixed_terrain_level = terrain_level

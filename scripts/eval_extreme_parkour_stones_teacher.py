@@ -257,21 +257,34 @@ def inspect(directory: Path, device: str) -> dict:
 @torch.inference_mode()
 def evaluate(
   checkpoint: Path | None, *, seed: int, device: str, num_envs: int, episodes: int,
-  speed: float | None, terrain_level: int | None = None,
+  speed: float | None, terrain_level: int | None = None, student: bool = False,
 ) -> dict:
   num_envs = min(num_envs, episodes)
   layout = original_target if terrain_level is None else training_curriculum[terrain_level]
-  cfg = stones_teacher_env_cfg(play=True, curriculum=False, target=layout)
+  if student:
+    from src.parkour_student.checkpoint import checkpoint_depth_cfg, load_student
+    from src.parkour_student.environment import ParkourDepthEnv, student_env_cfg
+    from src.parkour_student.policy import StudentController
+
+    if checkpoint is None:
+      raise ValueError("Student evaluation requires a Stones Student checkpoint.")
+    model, payload = load_student(checkpoint, device, stones=True)
+    cfg = student_env_cfg(stones=True, play=True, num_envs=num_envs, seed=seed,
+                          terrain_level=terrain_level, depth_cfg=checkpoint_depth_cfg(payload))
+  else:
+    cfg = stones_teacher_env_cfg(play=True, curriculum=False, target=layout)
   cfg.seed = seed
   cfg.scene.num_envs = num_envs
   cfg.auto_reset = False
   if speed is not None:
     cfg.commands["parkour"].speed_range = (speed, speed)
-  env = ManagerBasedRlEnv(cfg, device=device)
+  env = (ParkourDepthEnv if student else ManagerBasedRlEnv)(cfg, device=device)
   try:
     wrapper = RslRlVecEnvWrapper(env)
     command = state(env)
-    if checkpoint is not None:
+    if student:
+      policy = StudentController(model.eval())
+    elif checkpoint is not None:
       runner = ParkourRunner(wrapper, asdict(stones_teacher_runner_cfg()), device=device)
       runner.load(str(checkpoint), load_cfg={"actor": True}, strict=True, map_location=device)
       policy = runner.get_inference_policy(device=device)
@@ -338,6 +351,7 @@ def evaluate(
 def main() -> None:
   parser = argparse.ArgumentParser(description=__doc__)
   parser.add_argument("--checkpoint-file", type=Path)
+  parser.add_argument("--student", action="store_true", help="Evaluate a visual Stones Student.")
   parser.add_argument("--zero", action="store_true", help="Evaluate a zero-action baseline.")
   parser.add_argument("--inspect-dir", type=Path, help="Write geometry, Scandots plots and raw samples.")
   parser.add_argument("--output", type=Path, help="Write evaluation JSON.")
@@ -350,6 +364,8 @@ def main() -> None:
   args = parser.parse_args()
   if not (args.checkpoint_file or args.zero or args.inspect_dir):
     parser.error("Provide --checkpoint-file, --zero, or --inspect-dir.")
+  if args.student and not args.checkpoint_file:
+    parser.error("--student requires --checkpoint-file.")
   if args.checkpoint_file and args.zero:
     parser.error("Choose a checkpoint or --zero.")
   if min(args.num_envs, args.episodes) < 1:
@@ -364,7 +380,7 @@ def main() -> None:
   if args.checkpoint_file or args.zero:
     result = evaluate(
       args.checkpoint_file, seed=args.seed, device=args.device, num_envs=args.num_envs,
-      episodes=args.episodes, speed=args.speed, terrain_level=args.terrain_level,
+      episodes=args.episodes, speed=args.speed, terrain_level=args.terrain_level, student=args.student,
     )
     output = json.dumps(result, indent=2) + "\n"
     if args.output:

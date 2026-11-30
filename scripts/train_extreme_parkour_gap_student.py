@@ -14,14 +14,14 @@ from src.parkour_student.policy import ParkourStudent
 from src.parkour_student.training import DistillationConfig, Distiller
 
 
-def main():
+def main(*, stones: bool = False):
   defaults = DistillationConfig()
-  parser = argparse.ArgumentParser(description=__doc__)
+  parser = argparse.ArgumentParser(description=__doc__.replace("Gap", "Stones") if stones else __doc__)
   parser.add_argument("--teacher-checkpoint", required=True, type=Path)
   parser.add_argument("--device", default="cuda:0")
   parser.add_argument("--num-envs", type=int, default=defaults.num_envs)
   parser.add_argument("--steps-per-env", type=int, default=defaults.steps_per_env)
-  parser.add_argument("--columns", type=int, default=defaults.columns)
+  parser.add_argument("--columns", type=int, default=1 if stones else defaults.columns)
   parser.add_argument("--seed", type=int, default=defaults.seed)
   parser.add_argument("--nconmax", type=int)
   parser.add_argument("--iterations", type=int, default=5000, help="Total target iteration, including a resumed run.")
@@ -34,9 +34,9 @@ def main():
 
   cfg = DistillationConfig(args.num_envs, args.steps_per_env, args.columns, args.seed, args.nconmax)
   torch.manual_seed(cfg.seed)
-  teacher, teacher_hash = load_teacher(args.teacher_checkpoint, args.device)
+  teacher, teacher_hash = load_teacher(args.teacher_checkpoint, args.device, stones=stones)
   if args.resume:
-    student, payload = load_student(args.resume, args.device)
+    student, payload = load_student(args.resume, args.device, stones=stones)
     if payload["teacher_sha256"] != teacher_hash or payload["training"] != asdict(cfg):
       parser.error("Resume requires the original Teacher and distillation configuration.")
     if args.iterations <= payload["iteration"]:
@@ -44,12 +44,12 @@ def main():
   else:
     student, payload = ParkourStudent.from_teacher(teacher), None
 
-  log_dir = args.log_dir or (
-    Path("logs/rsl_rl/go2_extreme_parkour_gap_student") / datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
-  )
+  terrain = "stones" if stones else "gap"
+  log_root = Path("logs/rsl_rl") / f"go2_extreme_parkour_{terrain}_student"
+  log_dir = args.log_dir or log_root / datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
   log_dir.mkdir(parents=True, exist_ok=False)
   env_cfg = student_env_cfg(
-    num_envs=cfg.num_envs, seed=cfg.seed, columns=cfg.columns, nconmax=cfg.nconmax,
+    stones=stones, num_envs=cfg.num_envs, seed=cfg.seed, columns=cfg.columns, nconmax=cfg.nconmax,
     depth_cfg=checkpoint_depth_cfg(payload) if payload else DEFAULT_DEPTH_CFG,
   )
   env = ParkourDepthEnv(env_cfg, args.device)
@@ -73,7 +73,7 @@ def main():
         stream.flush()
         if iteration % args.save_interval == 0 or iteration == args.iterations:
           path = log_dir / f"model_{iteration}.pt"
-          save_student(path, student, distiller.optimizer, asdict(cfg), iteration, teacher_hash, depth_cfg=env_cfg.pb_depth)
+          save_student(path, student, distiller.optimizer, asdict(cfg), iteration, teacher_hash, depth_cfg=env_cfg.pb_depth, stones=stones)
           print(f"Saved {path}", flush=True)
   finally:
     env.close()
