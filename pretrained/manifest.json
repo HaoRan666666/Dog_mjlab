@@ -1,0 +1,226 @@
+{
+  "repository": "HaoRan666666/Dog_mjlab",
+  "models": {
+    "stairs": {
+      "task": "Unitree-Go2-Stairs",
+      "directory": "pretrained/go2_stairs",
+      "play": "./run_play.sh Unitree-Go2-Stairs --checkpoint-file {checkpoint} --num-envs 1 --viewer viser --no-export",
+      "default_version": "v1.0.0",
+      "versions": {
+        "v1.0.0": {
+          "status": "published",
+          "tag": "models-stairs-v1.0.0",
+          "iteration": 29999,
+          "training_date": "2026-11-18",
+          "training_commit": "2c259196f35135391fbbf9b6584a0c5fad874a00",
+          "compatible_commit": "7ddbcf5f092cf95da968cf2104595d32e7570b4b",
+          "results": "Simulation archive. Actor and Critic were strictly loaded and exported actions compared. Independent locomotion evaluation is unrecorded.",
+          "notes": "The training checkout had uncommitted changes. See the tracked git/Dog_mjlab.diff and params/ in the archive directory.",
+          "directory": "pretrained/go2_stairs/2026-11-18_model_29999",
+          "play_command": "./run_play.sh Unitree-Go2-Stairs --checkpoint-file pretrained/go2_stairs/2026-11-18_model_29999/model_29999.pt --num-envs 1 --viewer viser --no-export",
+          "assets": [
+            {
+              "kind": "checkpoint",
+              "name": "stairs-v1.0.0-checkpoint.pt",
+              "path": "pretrained/go2_stairs/2026-11-18_model_29999/model_29999.pt",
+              "size": 9611527,
+              "sha256": "fb2c53f17f49da07f458c56b3466227e687a63bedc9d632cdd3524989ad5c1b9",
+              "url": "https://github.com/HaoRan666666/Dog_mjlab/releases/download/models-stairs-v1.0.0/stairs-v1.0.0-checkpoint.pt"
+            },
+            {
+              "kind": "torchscript",
+              "name": "stairs-v1.0.0-torchscript.pt",
+              "path": "pretrained/go2_stairs/2026-11-18_model_29999/exported/policy.pt",
+              "size": 958676,
+              "sha256": "4afc31b1d4e26b35c8b19457fc4d5e779191882c09c73c5fde11057f3806bf7b",
+              "url": "https://github.com/HaoRan666666/Dog_mjlab/releases/download/models-stairs-v1.0.0/stairs-v1.0.0-torchscript.pt"
+            },
+            {
+              "kind": "onnx",
+              "name": "stairs-v1.0.0-onnx.onnx",
+              "path": "pretrained/go2_stairs/2026-11-18_model_29999/exported/policy.onnx",
+              "size": 944768,
+              "sha256": "711dbfdbfce5d813784e16c4dd29b6a1fa6c5a784f8f8b3df9cd647b5666de0f",
+              "url": "https://github.com/HaoRan666666/Dog_mjlab/releases/download/models-stairs-v1.0.0/stairs-v1.0.0-onnx.onnx"
+            },
+            {
+              "kind": "config",
+              "name": "stairs-v1.0.0-config-agent.yaml",
+              "path": "pretrained/go2_stairs/2026-11-18_model_29999/params/agent.yaml",
+              "size": 1052,
+              "sha256": "2551df088cb8b931e05f88a78fd770a311ef2b24f691ba7ca467bf8aa75e252f",
+              "url": "https://github.com/HaoRan666666/Dog_mjlab/releases/download/models-stairs-v1.0.0/stairs-v1.0.0-config-agent.yaml"
+            },
+            {
+              "kind": "config",
+              "name": "stairs-v1.0.0-config-env.yaml",
+              "path": "pretrained/go2_stairs/2026-11-18_model_29999/params/env.yaml",
+              "size": 37981,
+              "sha256": "b17a8940ea1d6168977260d670868468766b427bc79e1bd42a34477cf7301fe6",
+              "url": "https://github.com/HaoRan666666/Dog_mjlab/releases/download/models-stairs-v1.0.0/stairs-v1.0.0-config-env.yaml"
+            }
+          ]
+        }
+      }
+    },
+    "stairs-depth": {
+      "task": "Unitree-Go2-Stairs-Depth",
+      "directory": "pretrained/go2_stairs_depth",
+      "play": "./run_play.sh Unitree-Go2-Stairs-Depth --checkpoint-file {checkpoint} --num-envs 1 --viewer viser --no-export",
+      "default_version": "v1.0.0",
+      "versions": {
+        "v1.0.0": {
+          "status": "published",
+          "tag": "models-stairs-depth-v1.0.0",
+          "iteration": 28000,
+          "training_date": null,
+          "training_commit": null,
+          "compatible_commit": "7ddbcf5f092cf95da968cf2104595d32e7570b4b",
+          "results": "Visual stairs policy for simulation. See the Visual Stairs section of the repository README.",
+          "notes": "The archive directory is dated 2026-11-21. The original training run date and commit are unverified.",
+          "directory": "pretrained/go2_stairs_depth/2026-11-21_model_28000",
+          "play_command": "./run_play.sh Unitree-Go2-Stairs-Depth --checkpoint-file pretrained/go2_stairs_depth/2026-11-21_model_28000/model_28000.pt --num-envs 1 --viewer viser --no-export",
+          "assets": [
+            {
+              "kind": "checkpoint",
+              "name": "stairs-depth-v1.0.0-checkpoint.pt",
+              "path": "pretrained/go2_stairs_depth/2026-11-21_model_28000/model_28000.pt",
+              "size": 17791241,
+              "sha256": "97ac3dbb4afe3fdf52885101f0bcf4db5b94d94f48b6c25c48d8208455e936e9",
+              "url": "https://github.com/HaoRan666666/Dog_mjlab/releases/download/models-stairs-depth-v1.0.0/stairs-depth-v1.0.0-checkpoint.pt"
+            }
+          ]
+        }
+      }
+    },
+    "gap-teacher": {
+      "task": "Unitree-Go2-Extreme-Parkour-Gap-Teacher",
+      "directory": "pretrained/go2_extreme_parkour_gap_teacher",
+      "play": "./run_play.sh Unitree-Go2-Extreme-Parkour-Gap-Teacher --checkpoint-file {checkpoint} --num-envs 1 --viewer viser --no-export",
+      "default_version": "v1.0.0",
+      "versions": {
+        "v1.0.0": {
+          "status": "published",
+          "tag": "models-gap-teacher-v1.0.0",
+          "iteration": 15000,
+          "training_date": "2026-11-23",
+          "training_commit": "43f5958c9d845b26f22a73add25629f0b24ea9c0",
+          "compatible_commit": "7ddbcf5f092cf95da968cf2104595d32e7570b4b",
+          "results": "Six-gap simulation course. The archive records strict Actor/Critic loading and matching exported actions. See the README for demonstration conditions.",
+          "notes": "This checkpoint also supplies Teacher weights for Gap Student distillation. The tracked archive contains the training Git record and parameter snapshots.",
+          "directory": "pretrained/go2_extreme_parkour_gap_teacher/2026-11-23_model_15000",
+          "play_command": "./run_play.sh Unitree-Go2-Extreme-Parkour-Gap-Teacher --checkpoint-file pretrained/go2_extreme_parkour_gap_teacher/2026-11-23_model_15000/model_15000.pt --num-envs 1 --viewer viser --no-export",
+          "assets": [
+            {
+              "kind": "checkpoint",
+              "name": "gap-teacher-v1.0.0-checkpoint.pt",
+              "path": "pretrained/go2_extreme_parkour_gap_teacher/2026-11-23_model_15000/model_15000.pt",
+              "size": 9190367,
+              "sha256": "d48542e6b39c269b449eed2516d77ebdad9ad2ac8663c5b78bcad0310dd4bef5",
+              "url": "https://github.com/HaoRan666666/Dog_mjlab/releases/download/models-gap-teacher-v1.0.0/gap-teacher-v1.0.0-checkpoint.pt"
+            },
+            {
+              "kind": "torchscript",
+              "name": "gap-teacher-v1.0.0-torchscript.pt",
+              "path": "pretrained/go2_extreme_parkour_gap_teacher/2026-11-23_model_15000/exported/policy.pt",
+              "size": 1027164,
+              "sha256": "91bd42b35752c68f8b85fbb380a534934306d21e0b6ab1cfa4c3a2bb60ae9329",
+              "url": "https://github.com/HaoRan666666/Dog_mjlab/releases/download/models-gap-teacher-v1.0.0/gap-teacher-v1.0.0-torchscript.pt"
+            },
+            {
+              "kind": "onnx",
+              "name": "gap-teacher-v1.0.0-onnx.onnx",
+              "path": "pretrained/go2_extreme_parkour_gap_teacher/2026-11-23_model_15000/exported/policy.onnx",
+              "size": 1006100,
+              "sha256": "20b2f134e6f945582ca499a1caf58c9e7b9148a6dc244fb6cc340ed724015317",
+              "url": "https://github.com/HaoRan666666/Dog_mjlab/releases/download/models-gap-teacher-v1.0.0/gap-teacher-v1.0.0-onnx.onnx"
+            },
+            {
+              "kind": "config",
+              "name": "gap-teacher-v1.0.0-config-agent.yaml",
+              "path": "pretrained/go2_extreme_parkour_gap_teacher/2026-11-23_model_15000/params/agent.yaml",
+              "size": 1078,
+              "sha256": "ffca486ade2f30170129a0a88e56a3d095cd4c533592d7233341fc0b477f069f",
+              "url": "https://github.com/HaoRan666666/Dog_mjlab/releases/download/models-gap-teacher-v1.0.0/gap-teacher-v1.0.0-config-agent.yaml"
+            },
+            {
+              "kind": "config",
+              "name": "gap-teacher-v1.0.0-config-env.yaml",
+              "path": "pretrained/go2_extreme_parkour_gap_teacher/2026-11-23_model_15000/params/env.yaml",
+              "size": 23865,
+              "sha256": "40a81143cb9a625faf87146eb98c3c9fc98e80d8b08bbd7f35b88f9ae3566855",
+              "url": "https://github.com/HaoRan666666/Dog_mjlab/releases/download/models-gap-teacher-v1.0.0/gap-teacher-v1.0.0-config-env.yaml"
+            }
+          ]
+        }
+      }
+    },
+    "gap-student": {
+      "task": "Visual Gap Student",
+      "directory": "pretrained/go2_extreme_parkour_gap_student",
+      "play": "./scripts/run_python.sh scripts/extreme_parkour_gap_student/play.py --checkpoint-file {checkpoint} --viewer viser --terrain-level 9 --show-depth-images",
+      "default_version": "v1.0.0",
+      "versions": {
+        "v1.0.0": {
+          "status": "published",
+          "tag": "models-gap-student-v1.0.0",
+          "iteration": 15000,
+          "training_date": null,
+          "training_commit": null,
+          "compatible_commit": "7ddbcf5f092cf95da968cf2104595d32e7570b4b",
+          "results": "Visual simulation demo at terrain level 9 (0.80 m gaps), as shown in the README.",
+          "notes": "The archive directory is dated 2026-12-01. The original training run date and commit are unverified. Resuming distillation requires the exact Teacher checkpoint from gap-teacher v1.0.0.",
+          "directory": "pretrained/go2_extreme_parkour_gap_student/2026-12-01_model_15000",
+          "play_command": "./scripts/run_python.sh scripts/extreme_parkour_gap_student/play.py --checkpoint-file pretrained/go2_extreme_parkour_gap_student/2026-12-01_model_15000/model_15000.pt --viewer viser --terrain-level 9 --show-depth-images",
+          "assets": [
+            {
+              "kind": "checkpoint",
+              "name": "gap-student-v1.0.0-checkpoint.pt",
+              "path": "pretrained/go2_extreme_parkour_gap_student/2026-12-01_model_15000/model_15000.pt",
+              "size": 101423198,
+              "sha256": "5b9d5b4484b9106d5d4537f2c0da85578fccc63b48f619ccd8f3ffab65a5b46b",
+              "url": "https://github.com/HaoRan666666/Dog_mjlab/releases/download/models-gap-student-v1.0.0/gap-student-v1.0.0-checkpoint.pt"
+            }
+          ]
+        }
+      }
+    },
+    "stones-teacher": {
+      "task": "Unitree-Go2-Extreme-Parkour-Stones-Teacher",
+      "directory": "pretrained/go2_extreme_parkour_stones_teacher",
+      "play": "./run_play.sh Unitree-Go2-Extreme-Parkour-Stones-Teacher --checkpoint-file {checkpoint} --num-envs 1 --viewer viser --no-export",
+      "default_version": "v1.0.0",
+      "versions": {
+        "v1.0.0": {
+          "status": "published",
+          "tag": "models-stones-teacher-v1.0.0",
+          "iteration": 15000,
+          "assets": [
+            {
+              "kind": "checkpoint",
+              "name": "stones-teacher-v1.0.0-checkpoint.pt",
+              "path": "pretrained/go2_extreme_parkour_stones_teacher/v1.0.0/model_15000.pt",
+              "size": 9190431,
+              "sha256": "1bfe3dbaf4b76e3977f44a5ffb5b649674fe521b7c7233ff0c1b23f13732aef4",
+              "url": "https://github.com/HaoRan666666/Dog_mjlab/releases/download/models-stones-teacher-v1.0.0/stones-teacher-v1.0.0-checkpoint.pt"
+            }
+          ],
+          "directory": "pretrained/go2_extreme_parkour_stones_teacher/v1.0.0",
+          "training_date": "2026-12-01",
+          "training_commit": "276798e2eab2d8b311eada4731d4c790d0c2f32f",
+          "compatible_commit": "276798e2eab2d8b311eada4731d4c790d0c2f32f",
+          "results": "Ten-stone simulation run with 4 cm stone margins and 2 cm platform margins. L0 CPU playback smoke test passed on the base commit and the recorded training snapshot. Performance evaluation is unrecorded.",
+          "notes": "Training recorded a modified Stones worktree on top of the base commit listed above. Reproducing the training terrain and reward behavior requires that training snapshot. The clean compatible commit was smoke-tested for playback. This is the iteration 15000 checkpoint from a run configured for 50000 iterations, with the training and optimizer state preserved.",
+          "play_command": "./run_play.sh Unitree-Go2-Extreme-Parkour-Stones-Teacher --checkpoint-file pretrained/go2_extreme_parkour_stones_teacher/v1.0.0/model_15000.pt --num-envs 1 --viewer viser --no-export"
+        }
+      }
+    },
+    "stones-student": {
+      "task": "Visual Stepping Stones Student",
+      "directory": "pretrained/go2_extreme_parkour_stones_student",
+      "play": "./scripts/run_python.sh scripts/play_extreme_parkour_stones_student.py --checkpoint-file {checkpoint} --viewer viser",
+      "default_version": null,
+      "versions": {}
+    }
+  }
+}

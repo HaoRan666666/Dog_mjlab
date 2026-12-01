@@ -81,14 +81,23 @@ The obstacle sizes are reported examples. The repository includes fixed-level ga
 
 ## Pretrained Models
 
-| Policy | Training checkpoint | Playback |
-| --- | --- | --- |
-| Blind stairs PPO | [model_29999.pt](pretrained/go2_stairs/2026-11-18_model_29999/model_29999.pt) | `Unitree-Go2-Stairs` |
-| Visual stairs PPO | [model_28000.pt](pretrained/go2_stairs_depth/2026-11-21_model_28000/model_28000.pt) | `Unitree-Go2-Stairs-Depth` |
-| Gap Teacher PPO | [model_15000.pt](pretrained/go2_extreme_parkour_gap_teacher/2026-11-23_model_15000/model_15000.pt) | `Unitree-Go2-Extreme-Parkour-Gap-Teacher` |
-| Visual Gap Student | [model_15000.pt](pretrained/go2_extreme_parkour_gap_student/2026-12-01_model_15000/model_15000.pt) | `scripts/extreme_parkour_gap_student/play.py` |
+| Policy | Model types | Version | Download |
+| --- | --- | --- | --- |
+| Blind stairs PPO | Checkpoint, TorchScript, ONNX | `v1.0.0` | [Checkpoint](https://github.com/HaoRan666666/Dog_mjlab/releases/download/models-stairs-v1.0.0/stairs-v1.0.0-checkpoint.pt) · [TorchScript](https://github.com/HaoRan666666/Dog_mjlab/releases/download/models-stairs-v1.0.0/stairs-v1.0.0-torchscript.pt) · [ONNX](https://github.com/HaoRan666666/Dog_mjlab/releases/download/models-stairs-v1.0.0/stairs-v1.0.0-onnx.onnx) |
+| Visual stairs PPO | Checkpoint | `v1.0.0` | [Checkpoint](https://github.com/HaoRan666666/Dog_mjlab/releases/download/models-stairs-depth-v1.0.0/stairs-depth-v1.0.0-checkpoint.pt) |
+| Gap Teacher PPO | Checkpoint, TorchScript, ONNX | `v1.0.0` | [Checkpoint](https://github.com/HaoRan666666/Dog_mjlab/releases/download/models-gap-teacher-v1.0.0/gap-teacher-v1.0.0-checkpoint.pt) · [TorchScript](https://github.com/HaoRan666666/Dog_mjlab/releases/download/models-gap-teacher-v1.0.0/gap-teacher-v1.0.0-torchscript.pt) · [ONNX](https://github.com/HaoRan666666/Dog_mjlab/releases/download/models-gap-teacher-v1.0.0/gap-teacher-v1.0.0-onnx.onnx) |
+| Visual Gap Student | Checkpoint | `v1.0.0` | [Checkpoint](https://github.com/HaoRan666666/Dog_mjlab/releases/download/models-gap-student-v1.0.0/gap-student-v1.0.0-checkpoint.pt) |
 
-Play the archived checkpoints from the repository root. Blind stairs and Gap Teacher also have TorchScript and ONNX exports in their respective `exported/` directories.
+The initial archives remain in Git. New weights are distributed separately through Releases. See the [model index and maintenance guide](pretrained/README.md) and [GitHub Releases](https://github.com/HaoRan666666/Dog_mjlab/releases).
+
+Stepping Stones Teacher uses the separate development branch. [Download v1.0.0 checkpoint](https://github.com/HaoRan666666/Dog_mjlab/releases/download/models-stones-teacher-v1.0.0/stones-teacher-v1.0.0-checkpoint.pt)
+
+```bash
+python scripts/download_models.py --list
+python scripts/download_models.py --all
+```
+
+Play the archived checkpoints from the repository root.
 
 ```bash
 ./run_play.sh Unitree-Go2-Stairs \
@@ -132,6 +141,9 @@ The launchers use the repository's `.venv`.
 ./run_train.sh Unitree-Go2-Extreme-Parkour-Gap-Teacher \
   --env.scene.num-envs 128 --env.sim.nconmax 48 --agent.run-name gap_teacher
 
+# Download the pinned Teacher before distillation.
+python scripts/download_models.py --model gap-teacher --version v1.0.0
+
 ./scripts/run_python.sh scripts/extreme_parkour_gap_student/train.py \
   --teacher-checkpoint pretrained/go2_extreme_parkour_gap_teacher/2026-11-23_model_15000/model_15000.pt \
   --num-envs 128 --nconmax 48
@@ -161,7 +173,7 @@ Dog_mjlab/
 │   ├── demos/
 │   └── figures/
 ├── docs/                          # Technical notes and third-party licenses
-├── pretrained/                    # Archived training checkpoints and available exports
+├── pretrained/                    # Model index, provenance and local downloads
 ├── scripts/                       # Shared entry points and task-specific CLIs
 │   ├── extreme_parkour_gap_student/
 │   └── extreme_parkour_gap_teacher/

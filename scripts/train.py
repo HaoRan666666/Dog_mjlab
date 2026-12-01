@@ -17,6 +17,7 @@ from mjlab.utils.gpu import select_gpus
 from mjlab.utils.os import dump_yaml, get_checkpoint_path
 from mjlab.utils.torch import configure_torch_backends
 from mjlab.utils.wrappers import VideoRecorder
+from src.model_paths import require_checkpoint
 from src.perception import make_env
 
 
@@ -30,6 +31,8 @@ class TrainConfig:
   enable_nan_guard: bool = False
   torchrunx_log_dir: str | None = None
   gpu_ids: list[int] | Literal["all"] | None = field(default_factory=lambda: [0])
+  resume_checkpoint_file: Path | None = None
+  """Resume from an explicit local training checkpoint, including a model archive."""
 
   @staticmethod
   def from_task(task_id: str) -> "TrainConfig":
@@ -68,18 +71,18 @@ def run_train(task_id: str, cfg: TrainConfig, log_dir: Path) -> None:
   if rank == 0:
     print(f"[INFO] Logging experiment in directory: {log_dir}")
 
+  log_root_path = log_dir.parent
+  resume_path: Path | None = None
+  if cfg.resume_checkpoint_file is not None:
+    resume_path = require_checkpoint(cfg.resume_checkpoint_file)
+  elif cfg.agent.resume:
+    resume_path = get_checkpoint_path(
+      log_root_path, cfg.agent.load_run, cfg.agent.load_checkpoint
+    )
+
   env = make_env(
     cfg=cfg.env, device=device, render_mode="rgb_array" if cfg.video else None,
   )
-
-  log_root_path = log_dir.parent  # Go up from specific run dir to experiment dir.
-
-  resume_path: Path | None = None
-  if cfg.agent.resume:
-      # Load checkpoint from local filesystem.
-      resume_path = get_checkpoint_path(
-        log_root_path, cfg.agent.load_run, cfg.agent.load_checkpoint
-      )
 
   # Only record videos on rank 0 to avoid multiple workers writing to the same files.
   if cfg.video and rank == 0:

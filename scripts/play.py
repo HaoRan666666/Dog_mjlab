@@ -18,6 +18,7 @@ from mjlab.tasks.registry import list_tasks, load_env_cfg, load_rl_cfg, load_run
 from mjlab.utils.torch import configure_torch_backends
 from mjlab.utils.wrappers import VideoRecorder
 from mjlab.viewer import NativeMujocoViewer, ViserPlayViewer
+from src.model_paths import PRETRAINED, require_checkpoint
 from src.perception import make_env
 
 
@@ -168,14 +169,14 @@ def _run_play(task_id: str, cfg: PlayConfig, controller):
   log_dir: Path | None = None
   resume_path: Path | None = None
   if TRAINED_MODE:
-    log_root_path = (Path("logs") / "rsl_rl" / agent_cfg.experiment_name).resolve()
     if cfg.checkpoint_file is not None:
-      resume_path = Path(cfg.checkpoint_file)
-      if not resume_path.exists():
-        raise FileNotFoundError(f"Checkpoint file not found: {resume_path}")
+      resume_path = require_checkpoint(Path(cfg.checkpoint_file))
       print(f"[INFO]: Loading checkpoint: {resume_path.name}")
     else:
-      raise ValueError("Trained playback requires --checkpoint-file /path/to/model.pt")
+      raise ValueError(
+        "Trained playback requires --checkpoint-file /path/to/model.pt. "
+        "List archives with python scripts/download_models.py --list."
+      )
     log_dir = resume_path.parent
 
   if cfg.num_envs is not None:
@@ -231,7 +232,11 @@ def _run_play(task_id: str, cfg: PlayConfig, controller):
     policy = runner.get_inference_policy(device=device)
     if cfg.export:
       assert log_dir is not None
-      export_dir = log_dir / "exported"
+      archive = log_dir.resolve()
+      if archive.is_relative_to(PRETRAINED):
+        export_dir = Path("logs") / "exports" / archive.relative_to(PRETRAINED)
+      else:
+        export_dir = log_dir / "exported"
       runner.export_policy_to_jit(str(export_dir), filename="policy.pt")
       runner.export_policy_to_onnx(str(export_dir), filename="policy.onnx")
       policy_metadata = getattr(runner, "get_policy_export_metadata", None)

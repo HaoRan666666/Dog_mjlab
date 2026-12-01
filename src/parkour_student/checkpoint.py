@@ -10,6 +10,7 @@ from tempfile import NamedTemporaryFile
 import torch
 from tensordict import TensorDict
 
+from src.model_paths import require_checkpoint
 from src.tasks.extreme_parkour.config import gap_teacher_runner_cfg
 from src.tasks.extreme_parkour.mdp import HISTORY, HISTORY_PROPRIO, OBS_DIM, PROPRIO
 from src.tasks.extreme_parkour.rl import ParkourActor
@@ -68,7 +69,7 @@ def _load_checked(module, weights, label: str) -> None:
 
 
 def load_teacher(path: Path, device: str) -> tuple[ParkourActor, str]:
-  serialized = path.read_bytes()
+  serialized = require_checkpoint(path).read_bytes()
   payload = torch.load(io.BytesIO(serialized), map_location="cpu", weights_only=True)
   if not isinstance(payload, dict) or "format" in payload or "actor_state_dict" not in payload:
     raise ValueError("Expected an Extreme Parkour Gap Teacher checkpoint with actor_state_dict.")
@@ -80,7 +81,7 @@ def load_teacher(path: Path, device: str) -> tuple[ParkourActor, str]:
 
 
 def load_student(path: Path, device: str) -> tuple[ParkourStudent, dict]:
-  payload = torch.load(path, map_location="cpu", weights_only=True)
+  payload = torch.load(require_checkpoint(path), map_location="cpu", weights_only=True)
   if not isinstance(payload, dict) or payload.get("format") != FORMAT or payload.get("version") != VERSION:
     raise ValueError("Expected a version-1 Extreme Parkour Gap Student checkpoint.")
   checkpoint_depth_cfg(payload)

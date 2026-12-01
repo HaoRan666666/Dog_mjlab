@@ -10,3 +10,14 @@ logs/
 wandb/
 .nan_guard/
 .python-runtime/
+
+# Pretrained model assets and temporary downloads
+pretrained/**/*.pt
+pretrained/**/*.pth
+pretrained/**/*.onnx
+pretrained/**/*.ckpt
+pretrained/**/*.safetensors
+pretrained/**/*.torchscript
+pretrained/**/*.jit
+pretrained/**/*.part
+pretrained/**/*.tmp

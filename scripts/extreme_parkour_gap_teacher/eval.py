@@ -11,6 +11,7 @@ import torch
 from mjlab.envs import ManagerBasedRlEnv
 from mjlab.rl import RslRlVecEnvWrapper
 
+from src.model_paths import require_checkpoint
 from src.tasks.extreme_parkour.config import gap_teacher_env_cfg, gap_teacher_runner_cfg
 from src.tasks.extreme_parkour.mdp import state
 from src.tasks.extreme_parkour.rl import ParkourRunner
@@ -18,6 +19,7 @@ from src.terrains.extreme_parkour_gap import HORIZONTAL_SCALE, LEVELS, NUM_GAPS
 
 
 def evaluate(args: argparse.Namespace) -> list[dict]:
+  checkpoint = require_checkpoint(args.checkpoint_file) if args.checkpoint_file else None
   cfg = gap_teacher_env_cfg(columns=args.columns)
   cfg.seed = args.seed
   cfg.scene.num_envs = args.num_envs
@@ -28,9 +30,9 @@ def evaluate(args: argparse.Namespace) -> list[dict]:
   try:
     wrapper = RslRlVecEnvWrapper(env)
     gap = state(env)
-    if args.checkpoint_file:
+    if checkpoint:
       runner = ParkourRunner(wrapper, asdict(gap_teacher_runner_cfg()), device=args.device)
-      runner.load(str(args.checkpoint_file), load_cfg={"actor": True}, map_location=args.device)
+      runner.load(str(checkpoint), load_cfg={"actor": True}, map_location=args.device)
       policy = runner.get_inference_policy(device=args.device)
     else:
       def policy(obs):

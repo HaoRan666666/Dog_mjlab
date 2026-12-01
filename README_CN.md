@@ -81,14 +81,23 @@ Student 在每个控制步计算动作 L2 损失，在每次视觉更新时计�
 
 ## 预训练模型
 
-| 策略 | 训练 checkpoint | 播放入口 |
-| --- | --- | --- |
-| 盲走楼梯 PPO | [model_29999.pt](pretrained/go2_stairs/2026-11-18_model_29999/model_29999.pt) | `Unitree-Go2-Stairs` |
-| 视觉楼梯 PPO | [model_28000.pt](pretrained/go2_stairs_depth/2026-11-21_model_28000/model_28000.pt) | `Unitree-Go2-Stairs-Depth` |
-| 沟壑 Teacher PPO | [model_15000.pt](pretrained/go2_extreme_parkour_gap_teacher/2026-11-23_model_15000/model_15000.pt) | `Unitree-Go2-Extreme-Parkour-Gap-Teacher` |
-| 视觉沟壑 Student | [model_15000.pt](pretrained/go2_extreme_parkour_gap_student/2026-12-01_model_15000/model_15000.pt) | `scripts/extreme_parkour_gap_student/play.py` |
+| 策略 | 模型类型 | 版本 | 下载 |
+| --- | --- | --- | --- |
+| 盲走楼梯 PPO | Checkpoint、TorchScript、ONNX | `v1.0.0` | [Checkpoint](https://github.com/HaoRan666666/Dog_mjlab/releases/download/models-stairs-v1.0.0/stairs-v1.0.0-checkpoint.pt) · [TorchScript](https://github.com/HaoRan666666/Dog_mjlab/releases/download/models-stairs-v1.0.0/stairs-v1.0.0-torchscript.pt) · [ONNX](https://github.com/HaoRan666666/Dog_mjlab/releases/download/models-stairs-v1.0.0/stairs-v1.0.0-onnx.onnx) |
+| 视觉楼梯 PPO | Checkpoint | `v1.0.0` | [Checkpoint](https://github.com/HaoRan666666/Dog_mjlab/releases/download/models-stairs-depth-v1.0.0/stairs-depth-v1.0.0-checkpoint.pt) |
+| 沟壑 Teacher PPO | Checkpoint、TorchScript、ONNX | `v1.0.0` | [Checkpoint](https://github.com/HaoRan666666/Dog_mjlab/releases/download/models-gap-teacher-v1.0.0/gap-teacher-v1.0.0-checkpoint.pt) · [TorchScript](https://github.com/HaoRan666666/Dog_mjlab/releases/download/models-gap-teacher-v1.0.0/gap-teacher-v1.0.0-torchscript.pt) · [ONNX](https://github.com/HaoRan666666/Dog_mjlab/releases/download/models-gap-teacher-v1.0.0/gap-teacher-v1.0.0-onnx.onnx) |
+| 视觉沟壑 Student | Checkpoint | `v1.0.0` | [Checkpoint](https://github.com/HaoRan666666/Dog_mjlab/releases/download/models-gap-student-v1.0.0/gap-student-v1.0.0-checkpoint.pt) |
 
-从仓库根目录播放归档模型。盲走楼梯和 Gap Teacher 的 `exported/` 目录另附 TorchScript 和 ONNX 导出文件。
+首批归档仍随 Git 提供，后续权重通过 Release 单独下载。参见 [模型索引与维护指南](pretrained/README.md) 和 [GitHub Releases](https://github.com/HaoRan666666/Dog_mjlab/releases)。
+
+Stepping Stones Teacher 使用独立开发分支。 [下载 v1.0.0 checkpoint](https://github.com/HaoRan666666/Dog_mjlab/releases/download/models-stones-teacher-v1.0.0/stones-teacher-v1.0.0-checkpoint.pt)
+
+```bash
+python scripts/download_models.py --list
+python scripts/download_models.py --all
+```
+
+在仓库根目录播放归档 checkpoint。
 
 ```bash
 ./run_play.sh Unitree-Go2-Stairs \
@@ -132,6 +141,9 @@ uv sync --locked
 ./run_train.sh Unitree-Go2-Extreme-Parkour-Gap-Teacher \
   --env.scene.num-envs 128 --env.sim.nconmax 48 --agent.run-name gap_teacher
 
+# 蒸馏前下载固定版本的 Teacher
+python scripts/download_models.py --model gap-teacher --version v1.0.0
+
 ./scripts/run_python.sh scripts/extreme_parkour_gap_student/train.py \
   --teacher-checkpoint pretrained/go2_extreme_parkour_gap_teacher/2026-11-23_model_15000/model_15000.pt \
   --num-envs 128 --nconmax 48
@@ -161,7 +173,7 @@ Dog_mjlab/
 │   ├── demos/
 │   └── figures/
 ├── docs/                          # 技术说明和第三方许可
-├── pretrained/                    # 归档训练权重与已有导出文件
+├── pretrained/                    # 模型索引、训练归档资料与本地下载
 ├── scripts/                       # 通用入口和任务专用脚本
 │   ├── extreme_parkour_gap_student/
 │   └── extreme_parkour_gap_teacher/
