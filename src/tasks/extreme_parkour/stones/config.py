@@ -45,7 +45,7 @@ def stones_teacher_env_cfg(
   }
   cfg.rewards = {
     "parkour": RewardTermCfg(func=mdp.total_reward, weight=1.0, params={
-      "weights": {"motion": 1.0, "illegal_body_contact": -0.015, "fall": -0.25},
+      "weights": {"motion": 1.0, "illegal_body_contact": -0.015, "fall": -0.25, "feet_edge": -1.0},
     }),
   }
   cfg.curriculum = {"stones": CurriculumTermCfg(func=mdp.curriculum)} if curriculum else {}

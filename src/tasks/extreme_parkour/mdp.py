@@ -349,6 +349,10 @@ REWARD_WEIGHTS = {
 }
 
 
+def feet_edge_count(contacts: torch.Tensor, edge: torch.Tensor, levels: torch.Tensor) -> torch.Tensor:
+  return (levels > 3) * (contacts & edge).sum(dim=1)
+
+
 def reward_terms(gap: GapCommand) -> dict[str, torch.Tensor]:
   feet = gap.robot.data.site_pos_w[:, gap.site_ids, :2]
   cells = ((feet + gap.grid_offset) / HORIZONTAL_SCALE).round().long()
@@ -379,7 +383,7 @@ def reward_terms(gap: GapCommand) -> dict[str, torch.Tensor]:
     "hip_pos": dof_error[:, ::3].sum(dim=1),
     "dof_error": dof_error.sum(dim=1),
     "feet_stumble": (gap.foot_forces[..., :2].norm(dim=-1) > 4 * gap.foot_forces[..., 2].abs()).any(dim=1),
-    "feet_edge": (gap.terrain_levels > 3) * (gap.contacts & edge).sum(dim=1),
+    "feet_edge": feet_edge_count(gap.contacts, edge, gap.terrain_levels),
   }
 
 

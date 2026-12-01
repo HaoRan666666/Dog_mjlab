@@ -392,6 +392,7 @@ class StonesPlaybackTest(TestCase):
     env.reset()
     command = state(env)
     offset = command.course_offset(command.env_index)
+    self.assertEqual(command.edge_penalty_enabled.tolist(), [True])
     centers = command.support_centers[0, command.terrain.terrain_types, 1]
     self.assertFalse(torch.allclose(centers[0], centers[1]))
     quat = torch.tensor((1.0, 0.0, 0.0, 0.0)).expand(2, 4)
@@ -440,19 +441,36 @@ class StonesPlaybackTest(TestCase):
 
 
 class StonesTrainingTest(TestCase):
+  def test_support_edge_contacts_at_all_levels(self):
+    from src.tasks.extreme_parkour.stones.mdp import support_edge_contacts
+
+    for layout in training_curriculum:
+      supports = course_supports(layout)
+      bounds = torch.tensor([[support.bounds for support in supports]])
+      safe = torch.tensor([[support.safe_bounds for support in supports]])
+      for support in (supports[0], supports[1], supports[-1]):
+        margin = 0.02 if support.id in (0, NUM_STONES + 1) else 0.04
+        self.assertAlmostEqual(support.safe_bounds[0] - support.bounds[0], margin)
+        x = support.bounds[0] + margin
+        y = support.center[1]
+        xy = torch.tensor([[[x - 0.001, y], [x, y], [x + 0.001, y], [x - 0.001, y]]])
+        contact = torch.tensor([[True, True, True, False]])
+        self.assertEqual(support_edge_contacts(xy, contact, bounds, safe).item(), 1)
+
   def test_total_clips_only_after_combining_rewards(self):
     from types import SimpleNamespace
     from src.tasks.extreme_parkour.stones import mdp
 
-    weights = {"motion": 1.0, "illegal_body_contact": -0.015, "fall": -0.25}
+    weights = {"motion": 1.0, "illegal_body_contact": -0.015, "fall": -0.25, "feet_edge": -1.0}
     command = SimpleNamespace(
+      feet_edge_count=torch.tensor([0, 1, 2]),
       progress_delta=torch.tensor([0.04, 0.1, 0.0]), fall=torch.tensor([False, False, True]),
       metrics={f"reward/{name}": torch.zeros(3) for name in weights},
     )
     with patch.object(mdp, "state", return_value=command), patch.object(
-      mdp, "motion_reward", return_value=torch.tensor([-0.03, 0.02, 0.01]),
+      mdp, "motion_reward", return_value=torch.tensor([-0.03, 0.04, 0.01]),
     ), patch.object(mdp, "illegal_body_contact", return_value=torch.tensor([0, 1, 0])):
-      reward = mdp.total_reward(SimpleNamespace(max_episode_length_s=16), weights)
+      reward = mdp.total_reward(SimpleNamespace(max_episode_length_s=16, step_dt=0.02), weights)
     torch.testing.assert_close(reward, torch.tensor([0.0, 0.005, 0.0]))
 
   def test_tracking_goal_vel_saturates_at_command(self):
@@ -469,6 +487,7 @@ class StonesTrainingTest(TestCase):
     wrapper = RslRlVecEnvWrapper(env)
     command = state(env)
     self.assertTrue(command.terrain_levels.eq(0).all())
+    self.assertEqual(command.edge_penalty_enabled.tolist(), [False, False, False, False, True])
     old_origins = command.terrain.env_origins.clone()
     command.terrain.terrain_levels[:] = torch.tensor([0, 2, 4, 1])
     command.success[:] = torch.tensor([True, False, True, False])
@@ -532,7 +551,7 @@ class StonesTrainingTest(TestCase):
     tags = EventAccumulator(log_dir).Reload().Tags()["scalars"]
     self.assertNotIn("Metrics/parkour/reward/route_progress", tags)
     expected_weights = {
-      "motion": 1.0, "fall": -0.25,
+      "motion": 1.0, "fall": -0.25, "feet_edge": -1.0,
       "illegal_body_contact": -0.015,
     }
     self.assertEqual(cfg.rewards["parkour"].params["weights"], expected_weights)

@@ -29,7 +29,8 @@ class StonesLayout:
   stone_size: tuple[float, float] = (0.20, 0.20)
   support_top_z: float = 0.0
   void_floor_z: float = -0.10
-  safety_margin: float = 0.02
+  safety_margin: float = 0.04
+  platform_safety_margin: float = 0.02
 
   @property
   def spawn(self) -> tuple[float, float, float]:
@@ -91,7 +92,7 @@ def course_supports(
     y += offsets[:, 1]
   platform_size = layout.platform_length, layout.width
   supports = (
-    Support(0, layout.spawn[:2], platform_size, layout.support_top_z, layout.safety_margin),
+    Support(0, layout.spawn[:2], platform_size, layout.support_top_z, layout.platform_safety_margin),
     *(
       Support(
         i + 1, (float(x[i]), float(y[i])),
@@ -101,19 +102,20 @@ def course_supports(
     ),
     Support(
       NUM_STONES + 1, (layout.length - layout.platform_length / 2, 0.0),
-      platform_size, layout.support_top_z, layout.safety_margin,
+      platform_size, layout.support_top_z, layout.platform_safety_margin,
     ),
   )
   if (
     not all(isfinite(x) for x in (
       layout.length, layout.width, layout.platform_length, layout.first_stone_x,
       layout.stone_spacing_x, layout.row_offset_y, *layout.stone_size,
-      layout.support_top_z, layout.void_floor_z, layout.safety_margin,
+      layout.support_top_z, layout.void_floor_z, layout.safety_margin, layout.platform_safety_margin,
     ))
     or layout.support_top_z <= layout.void_floor_z
     or min(layout.stone_spacing_x, layout.row_offset_y) <= 0
-    or layout.safety_margin < 0
-    or min(*platform_size, *layout.stone_size) <= 2 * layout.safety_margin
+    or min(layout.safety_margin, layout.platform_safety_margin) < 0
+    or min(platform_size) <= 2 * layout.platform_safety_margin
+    or min(layout.stone_size) <= 2 * layout.safety_margin
   ):
     raise ValueError("Invalid stepping-stone dimensions, heights, or safety margin.")
   for support in supports:

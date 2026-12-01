@@ -10,7 +10,7 @@ from mjlab.managers import CommandTerm, CommandTermCfg
 
 from src.tasks.extreme_parkour import mdp as shared
 from src.terrains.extreme_parkour_stones import (
-  NUM_STONES, SUPPORT_CENTERS, StonesTerrainCfg, course_supports,
+  NUM_STONES, SUPPORT_CENTERS, StonesTerrainCfg, course_supports, training_curriculum,
 )
 
 if TYPE_CHECKING:
@@ -32,6 +32,13 @@ def inside_rectangles(xy: torch.Tensor, bounds: torch.Tensor) -> torch.Tensor:
     (x[..., None] >= xmin - eps) & (x[..., None] <= xmax + eps)
     & (y[..., None] >= ymin - eps) & (y[..., None] <= ymax + eps)
   )
+
+
+def support_edge_contacts(
+  xy: torch.Tensor, contacts: torch.Tensor, bounds: torch.Tensor, safe_bounds: torch.Tensor,
+) -> torch.Tensor:
+  edge = inside_rectangles(xy, bounds) & ~inside_rectangles(xy, safe_bounds)
+  return (contacts & edge.any(dim=-1)).sum(dim=1)
 
 
 def top_contacts(
@@ -94,6 +101,10 @@ class StonesCommand(shared.GapCommand):
       raise ValueError("Stones Teacher curriculum needs the full difficulty range in row order.")
 
     self.layouts = sub_cfg.layouts
+    # Fixed-level playback stores the selected layout in terrain row zero.
+    self.edge_penalty_enabled = torch.tensor(
+      [layout == training_curriculum[4] for layout in self.layouts], device=self.device,
+    )
     courses = [course_supports(layout) for layout in self.layouts]
     self.spawn = self._tensor([layout.spawn for layout in self.layouts])
     course_origins = self.terrain.terrain_origins - self.spawn[:, None]
@@ -141,6 +152,7 @@ class StonesCommand(shared.GapCommand):
     self.ang_vel_b = zeros(3)
     self.velocity_w = zeros(3)
     self.foot_forces = zeros(4, 3)
+    self.feet_edge_count = zeros()
     self.previous_contacts = zeros(4, dtype=torch.bool)
     self.contacts = zeros(4, dtype=torch.bool)
     self.attempted_step = zeros(dtype=torch.bool)
@@ -202,7 +214,7 @@ class StonesCommand(shared.GapCommand):
     for tensor in (
       self.goal_index, self.goal_timer, self.history, self.torques, self.last_torques, self.previous_contacts,
       self.contacts, self.foot_forces, self.attempted_step, self.visited, self.valid_contacts,
-      self.new_landings, self.progress_delta, self.finish, self.success, self.fall, self.floor_contact_seen,
+      self.feet_edge_count, self.new_landings, self.progress_delta, self.finish, self.success, self.fall, self.floor_contact_seen,
     ):
       tensor[env_ids] = 0
     self.best_x[env_ids] = self.spawn[self.terrain_levels[env_ids], 0]
@@ -254,6 +266,11 @@ class StonesCommand(shared.GapCommand):
     assert data.pos is not None and data.force is not None
     assert data.normal is not None and data.found is not None
     foot_pos = self.robot.data.site_pos_w[:, self.site_ids] - offset[:, None, :]
+    tile = (level, self.terrain.terrain_types)
+    safe_bounds = self.safe_bounds[tile]
+    self.feet_edge_count[:] = self.edge_penalty_enabled[level] * support_edge_contacts(
+      foot_pos[..., :2], self.contacts, self.bounds[tile], safe_bounds,
+    )
     slots = data.pos.reshape(self.num_envs, 4, CONTACT_SLOTS, 3)[:, self.top_channels]
     contact_pos = slots - offset[:, None, None, :]
     force = data.force.reshape(self.num_envs, 4, CONTACT_SLOTS, 3)[:, self.top_channels]
@@ -261,7 +278,7 @@ class StonesCommand(shared.GapCommand):
     found = data.found.reshape(self.num_envs, 4, CONTACT_SLOTS)[:, self.top_channels]
     self.valid_contacts[:] = top_contacts(
       foot_pos, self.foot_radius, contact_pos, force, normal, found,
-      self.safe_bounds[level, self.terrain.terrain_types], self.spawn[level, 2],
+      safe_bounds, self.spawn[level, 2],
     )
     landed = self.valid_contacts[:, :, 1:FINISH_ID].any(dim=1)
     self.new_landings[:] = (landed & ~self.visited).sum(dim=1)
@@ -425,6 +442,7 @@ def total_reward(env: ManagerBasedRlEnv, weights: dict[str, float], exponential_
     "motion": motion_reward(env, exponential_tracking),
     "illegal_body_contact": illegal_body_contact(env),
     "fall": fall_penalty(env),
+    "feet_edge": command.feet_edge_count * env.step_dt,
   }
   if "route_progress" in weights:  # Opt-in comparison in the standalone ablation script.
     terms["route_progress"] = command.progress_delta
