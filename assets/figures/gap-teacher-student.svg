@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 730" width="1000" height="730" role="img" aria-labelledby="title desc">
+  <title id="title">Gap Teacher–Student training</title>
+  <desc id="desc">A Teacher trained with PPO is frozen for online distillation. The Student drives the simulator. The Teacher labels its visited states, while geometric waypoint yaw supervises the Student's CNN–GRU.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 Z" fill="#56728a"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: system-ui, -apple-system, BlinkMacSystemFont, "DejaVu Sans", sans-serif; fill: #162e42; }
+    .title { font-size: 28px; font-weight: 700; }
+    .sub { font-size: 16px; fill: #496479; }
+    .label { font-size: 17px; font-weight: 700; }
+    .body { font-size: 15px; }
+    .box { fill: #fff; stroke: #9ab0c1; stroke-width: 1.4; }
+    .teacher { fill: #e8effa; stroke: #7395c3; stroke-width: 1.4; }
+    .student { fill: #eaf6f6; stroke: #70a6a7; stroke-width: 1.4; }
+    .link, .wire { fill: none; stroke: #56728a; stroke-width: 2; }
+    .link { marker-end: url(#arrow); }
+  </style>
+
+  <rect x="1" y="1" width="998" height="728" rx="16" fill="#f6f9fc" stroke="#cbd7e1"/>
+  <text x="30" y="42" class="title">Gap Teacher–Student training</text>
+  <text x="30" y="70" class="sub">Extreme Parkour adaptation · PPO followed by online distillation</text>
+
+  <path d="M 415 184 V 197 H 454 V 322 H 448 M 743 184 V 209 M 230 259 V 276
+           M 743 287 V 305 M 743 397 V 416 M 743 461 V 479 M 230 532 V 589
+           M 902 350 H 917 V 492 H 886 M 637 552 V 565 H 500 V 589
+           M 940 565 V 575 H 764 V 589
+           M 57 184 V 196 H 17 V 674 H 734 V 657
+           M 809 552 V 559 H 969 V 143 H 903" class="link"/>
+  <path d="M 902 379 H 940 V 553" class="wire"/>
+
+  <rect x="30" y="101" width="872" height="83" rx="10" class="box"/>
+  <text x="48" y="130" class="label">Six-gap simulator · state visited by the Student</text>
+  <text x="48" y="154" class="body">Scandots, proprioception, true velocity and waypoint yaw</text>
+  <text x="525" y="154" class="body">Warp raycast depth and proprioception</text>
+
+  <rect x="30" y="210" width="416" height="49" rx="10" class="teacher"/>
+  <text x="48" y="240" class="label">Phase 1 checkpoint · reward-driven PPO</text>
+  <rect x="30" y="277" width="416" height="255" rx="10" class="teacher"/>
+  <text x="48" y="307" class="label">Frozen Teacher · deterministic labels</text>
+  <text x="48" y="339" class="body">45 proprioceptive features with true waypoint yaw</text>
+  <text x="48" y="363" class="body">132 scandots → scan encoder → 32 features</text>
+  <text x="48" y="387" class="body">3 true body-velocity components, scaled by 2</text>
+  <text x="48" y="411" class="body">10 × 43 proprio history → history encoder → 20</text>
+  <path d="M 48 434 H 428" stroke="#a9bad2"/>
+  <text x="48" y="460" class="body">100 features → 512 → 256 → 128 → 12</text>
+  <text x="48" y="506" class="label">Teacher action target</text>
+
+  <rect x="475" y="210" width="427" height="77" rx="10" class="student"/>
+  <text x="492" y="235" class="label">Student depth input [B, 1, 58, 87]</text>
+  <text x="492" y="258" class="body">60 × 106 rays → optical Z, crop, resize, normalize</text>
+  <text x="492" y="277" class="body">10 Hz, one-frame delay</text>
+
+  <rect x="475" y="306" width="427" height="91" rx="10" class="student"/>
+  <text x="492" y="331" class="label">Depth CNN and recurrent fusion</text>
+  <text x="492" y="355" class="body">CNN → 32 + 45 proprio features (yaw zeroed)</text>
+  <text x="492" y="379" class="body">77 → 128 → 32 → GRU 512 → 32 terrain + 2 yaw</text>
+
+  <rect x="475" y="417" width="427" height="44" rx="10" class="student"/>
+  <text x="492" y="444" class="body">True yaw &lt; 0.6 rad → detached 1.5× prediction</text>
+
+  <rect x="475" y="480" width="410" height="72" rx="10" class="student"/>
+  <text x="492" y="503" class="label">Student Actor · initialized from Teacher</text>
+  <text x="492" y="523" class="body">Proprio 45 + terrain 32 + vel. 3 + history 20</text>
+  <text x="492" y="543" class="body">100 → 512 → 256 → 128 → 12 actions</text>
+
+  <rect x="30" y="590" width="510" height="66" rx="10" class="box"/>
+  <text x="48" y="617" class="label">Action L2 · every control step</text>
+  <text x="48" y="641" class="body">Student action vs. Teacher action</text>
+  <rect x="568" y="590" width="334" height="66" rx="10" class="box"/>
+  <text x="586" y="617" class="label">Yaw L2 · fresh visual frames</text>
+  <text x="586" y="641" class="body">1.5× predicted yaw vs. true yaw</text>
+
+  <text x="30" y="698" class="sub">Adam minimizes action L2 + yaw L2. Student GRU state persists across frames and resets per episode.</text>
+</svg>

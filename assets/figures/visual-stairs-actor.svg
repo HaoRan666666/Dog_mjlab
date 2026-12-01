@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 550" width="1000" height="550" role="img" aria-labelledby="title desc">
+  <title id="title">Visual stairs Actor</title>
+  <desc id="desc">Two processed depth frames pass through a shared CNN and a GRU. Its 256-dimensional output is concatenated with 135 proprioceptive features for the PPO Actor. The Critic separately receives 777 features.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 Z" fill="#56728a"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: system-ui, -apple-system, BlinkMacSystemFont, "DejaVu Sans", sans-serif; fill: #162e42; }
+    .title { font-size: 28px; font-weight: 700; }
+    .sub { font-size: 16px; fill: #496479; }
+    .label { font-size: 17px; font-weight: 700; }
+    .body { font-size: 15px; }
+    .box { fill: #fff; stroke: #9ab0c1; stroke-width: 1.4; }
+    .vision { fill: #eaf6f6; stroke: #70a6a7; stroke-width: 1.4; }
+    .actor { fill: #e8effa; stroke: #7395c3; stroke-width: 1.4; }
+    .link { fill: none; stroke: #56728a; stroke-width: 2; marker-end: url(#arrow); }
+  </style>
+
+  <rect x="1" y="1" width="998" height="548" rx="16" fill="#f6f9fc" stroke="#cbd7e1"/>
+  <text x="30" y="42" class="title">Visual stairs Actor</text>
+  <text x="30" y="70" class="sub">Unitree-Go2-Stairs-Depth · Asymmetric PPO</text>
+
+  <path d="M 247 174 H 270 M 493 174 H 516 M 727 174 H 750 M 861 244 V 328
+           M 335 368 H 367 M 638 368 H 750 M 617 476 H 661" class="link"/>
+
+  <rect x="30" y="103" width="217" height="141" rx="10" class="box"/>
+  <text x="46" y="130" class="label">Depth processing</text>
+  <text x="46" y="156" class="body">27 × 48 → optical Z</text>
+  <text x="46" y="178" class="body">Crop to 23 × 44</text>
+  <text x="46" y="200" class="body">Image noise and blur</text>
+  <text x="46" y="222" class="body">Quantize to uint8</text>
+
+  <rect x="271" y="103" width="222" height="141" rx="10" class="box"/>
+  <text x="287" y="130" class="label">Depth history</text>
+  <text x="287" y="156" class="body">7 cached frames at 50 Hz</text>
+  <text x="287" y="178" class="body">Select ages [5, 0]</text>
+  <text x="287" y="200" class="body">0 or 1 control-step delay</text>
+  <text x="287" y="222" class="body">Input [B, 2, 23, 44]</text>
+
+  <rect x="517" y="103" width="210" height="141" rx="10" class="vision"/>
+  <text x="533" y="130" class="label">Shared frame CNN</text>
+  <text x="533" y="156" class="body">Normalize pixels by 255</text>
+  <text x="533" y="178" class="body">Conv 1 → 16 → 32 → 64</text>
+  <text x="533" y="200" class="body">Pool to 2 × 4, flatten</text>
+  <text x="533" y="222" class="body">512 → 256 per frame</text>
+
+  <rect x="751" y="103" width="219" height="141" rx="10" class="vision"/>
+  <text x="767" y="130" class="label">256-dim GRU</text>
+  <text x="767" y="156" class="body">Two frames, oldest first</text>
+  <text x="767" y="178" class="body">Zero state per pair</text>
+  <text x="767" y="200" class="body">Visual feature [B, 256]</text>
+
+  <rect x="30" y="310" width="305" height="116" rx="10" class="box"/>
+  <text x="46" y="339" class="label">Proprioception [B, 135]</text>
+  <text x="46" y="365" class="body">3 steps × 45 features</text>
+  <text x="46" y="389" class="body">Angular velocity, gravity, command,</text>
+  <text x="46" y="411" class="body">joint state and last action</text>
+
+  <rect x="368" y="328" width="270" height="81" rx="10" class="box"/>
+  <text x="384" y="357" class="label">Normalize observations</text>
+  <text x="384" y="383" class="body">135 normalized scalar features</text>
+
+  <rect x="751" y="328" width="219" height="98" rx="10" class="actor"/>
+  <text x="767" y="354" class="label">Concatenate + MLP</text>
+  <text x="767" y="378" class="body">391→512→256→128→12</text>
+  <text x="767" y="402" class="body">12 joint position actions</text>
+
+  <rect x="368" y="450" width="249" height="52" rx="10" class="box"/>
+  <text x="384" y="482" class="body">Privileged input [B, 777]</text>
+  <rect x="662" y="450" width="308" height="52" rx="10" class="box"/>
+  <text x="678" y="482" class="body">Separate PPO Critic → value estimate</text>
+</svg>

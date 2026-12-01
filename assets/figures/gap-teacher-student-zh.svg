@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 730" width="1000" height="730" xml:lang="zh-CN" role="img" aria-labelledby="title desc">
+  <title id="title">沟壑任务教师–学生训练</title>
+  <desc id="desc">冻结通过 PPO 训练的教师策略。学生驱动仿真环境，教师为学生到达的状态标注动作，仿真中的真实航点偏航角监督学生的 CNN–GRU。</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 Z" fill="#56728a"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", "WenQuanYi Zen Hei", sans-serif; fill: #162e42; }
+    .title { font-size: 28px; font-weight: 700; }
+    .sub { font-size: 16px; fill: #496479; }
+    .label { font-size: 17px; font-weight: 700; }
+    .body { font-size: 15px; }
+    .box { fill: #fff; stroke: #9ab0c1; stroke-width: 1.4; }
+    .teacher { fill: #e8effa; stroke: #7395c3; stroke-width: 1.4; }
+    .student { fill: #eaf6f6; stroke: #70a6a7; stroke-width: 1.4; }
+    .link, .wire { fill: none; stroke: #56728a; stroke-width: 2; }
+    .link { marker-end: url(#arrow); }
+  </style>
+
+  <rect x="1" y="1" width="998" height="728" rx="16" fill="#f6f9fc" stroke="#cbd7e1"/>
+  <text x="30" y="42" class="title">沟壑任务教师–学生训练</text>
+  <text x="30" y="70" class="sub">参考 Extreme Parkour · PPO 训练与在线蒸馏</text>
+
+  <path d="M 415 184 V 197 H 454 V 322 H 448 M 743 184 V 209 M 230 259 V 276
+           M 743 287 V 305 M 743 397 V 416 M 743 461 V 479 M 230 532 V 589
+           M 902 350 H 917 V 492 H 886 M 637 552 V 565 H 500 V 589
+           M 940 565 V 575 H 764 V 589
+           M 57 184 V 196 H 17 V 674 H 734 V 657
+           M 809 552 V 559 H 969 V 143 H 903" class="link"/>
+  <path d="M 902 379 H 940 V 553" class="wire"/>
+
+  <rect x="30" y="101" width="872" height="83" rx="10" class="box"/>
+  <text x="48" y="130" class="label">六沟赛道仿真 · 由学生策略驱动</text>
+  <text x="48" y="154" class="body">地形高度点、本体观测、真值速度与航点偏航角</text>
+  <text x="525" y="154" class="body">Warp 射线深度与本体观测</text>
+
+  <rect x="30" y="210" width="416" height="49" rx="10" class="teacher"/>
+  <text x="48" y="240" class="label">第一阶段权重 · 由环境奖励驱动的 PPO</text>
+  <rect x="30" y="277" width="416" height="255" rx="10" class="teacher"/>
+  <text x="48" y="307" class="label">冻结教师策略 · 输出确定性动作标签</text>
+  <text x="48" y="339" class="body">45 维本体观测，含真实航点偏航角</text>
+  <text x="48" y="363" class="body">132 个高度采样点 → 扫描编码器 → 32 维</text>
+  <text x="48" y="387" class="body">3 维真值机身速度，乘以 2</text>
+  <text x="48" y="411" class="body">10 × 43 维本体历史 → 历史编码器 → 20 维</text>
+  <path d="M 48 434 H 428" stroke="#a9bad2"/>
+  <text x="48" y="460" class="body">100 → 512 → 256 → 128 → 12 维动作</text>
+  <text x="48" y="506" class="label">教师动作标签</text>
+
+  <rect x="475" y="210" width="427" height="77" rx="10" class="student"/>
+  <text x="492" y="235" class="label">学生深度输入 [B, 1, 58, 87]</text>
+  <text x="492" y="258" class="body">60 × 106 射线 → 光轴深度、裁剪、插值、归一化</text>
+  <text x="492" y="277" class="body">10 Hz 采样，延迟 1 帧</text>
+
+  <rect x="475" y="306" width="427" height="91" rx="10" class="student"/>
+  <text x="492" y="331" class="label">深度 CNN 与循环特征融合</text>
+  <text x="492" y="355" class="body">CNN 的 32 维特征 + 45 维本体观测（偏航角置零）</text>
+  <text x="492" y="379" class="body">77 → 128 → 32 → GRU 512 → 32 维地形 + 2 维偏航</text>
+
+  <rect x="475" y="417" width="427" height="44" rx="10" class="student"/>
+  <text x="492" y="444" class="body">真值偏航误差 &lt; 0.6 rad → 使用 1.5 倍预测值，断开梯度</text>
+
+  <rect x="475" y="480" width="410" height="72" rx="10" class="student"/>
+  <text x="492" y="503" class="label">学生 Actor · 由教师权重初始化</text>
+  <text x="492" y="523" class="body">本体 45 + 地形 32 + 速度 3 + 历史 20</text>
+  <text x="492" y="543" class="body">100 → 512 → 256 → 128 → 12 维动作</text>
+
+  <rect x="30" y="590" width="510" height="66" rx="10" class="box"/>
+  <text x="48" y="617" class="label">动作 L2 损失 · 每个控制步</text>
+  <text x="48" y="641" class="body">比较学生动作与教师动作标签</text>
+  <rect x="568" y="590" width="334" height="66" rx="10" class="box"/>
+  <text x="586" y="617" class="label">偏航 L2 损失 · 每次视觉更新</text>
+  <text x="586" y="641" class="body">比较 1.5 倍预测值与航点偏航真值</text>
+
+  <text x="30" y="698" class="sub">Adam 优化动作与偏航损失之和。学生 GRU 状态跨视觉帧保留，在回合重置时清零。</text>
+</svg>

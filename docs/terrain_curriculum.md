@@ -16,3 +16,16 @@
 验证改动效果时，应对比同一组固定台阶高度、速度、种子和回合数下的新旧策略。固定高度可通过将对应子地形的 `step_height_range` 设为 `(h, h)` 实现，并移除 `terrain_levels` 课程项以关闭升降级。训练等级上升本身不能证明爬阶能力提高；本次代码验证不包含重新训练和策略效果对比。
 
 此前课程回归测试已执行通过；测试文件现已按用户要求删除。
+
+## 固定高度楼梯播放
+
+`--stair-height 0.20` 为播放生成一座上行楼梯，每级 20 cm。地形沿用训练预设的 30 cm 踏面、1.5 m 顶平台和 8 × 8 m 地形块。Go2 在坡底朝上坡出生，每次重置回到同一起点。
+
+```bash
+./run_play.sh Unitree-Go2-Stairs \
+  --checkpoint-file pretrained/go2_stairs/2026-11-18_model_29999/model_29999.pt \
+  --num-envs 1 --viewer viser --no-export --stair-height 0.20 \
+  --gamepad --gamepad-device /dev/input/js0
+```
+
+视觉模型使用 `Unitree-Go2-Stairs-Depth` 和对应 checkpoint。添加 `--show-depth-images` 可在 Viser 查看策略读取的深度图。

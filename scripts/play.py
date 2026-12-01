@@ -33,6 +33,8 @@ class PlayConfig:
   """Fixed forward speed command in m/s for the Gap Teacher."""
   terrain_level: int | None = None
   """Fixed Gap Teacher terrain level (0 through 9)."""
+  stair_height: float | None = None
+  """Riser height in metres for a single uphill Stairs or Stairs-Depth tile."""
   video: bool = False
   video_length: int = 200
   video_height: int | None = None
@@ -91,6 +93,17 @@ def _run_play(task_id: str, cfg: PlayConfig, controller):
   device = cfg.device or ("cuda:0" if torch.cuda.is_available() else "cpu")
 
   env_cfg = load_env_cfg(task_id, play=True)
+  if cfg.stair_height is not None:
+    if task_id not in {"Unitree-Go2-Stairs", "Unitree-Go2-Stairs-Depth"}:
+      raise ValueError("--stair-height is supported by Stairs and Stairs-Depth playback.")
+    from src.terrains.stairs import fixed_height_stairs_terrain_cfg
+
+    terrain = env_cfg.scene.terrain
+    assert terrain is not None
+    terrain.terrain_generator = fixed_height_stairs_terrain_cfg(cfg.stair_height, env_cfg.seed)
+    env_cfg.events.pop("randomize_terrain", None)
+    env_cfg.events["reset_base"].params["pose_range"] = {}
+
   if cfg.speed is not None or cfg.terrain_level is not None:
     from src.tasks.extreme_parkour.mdp import GapCommandCfg
     from src.terrains.extreme_parkour_gap import LEVELS, parkour_gap_terrain_cfg
