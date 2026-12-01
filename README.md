@@ -31,12 +31,6 @@ Dog-mjlab is a reinforcement learning research project for the **Unitree Go2** q
     <td align="center"><img src="assets/demos/gap_student_l9_80cm.gif" alt="Visual Gap Student crossing six 80 cm gaps with the policy depth shown at lower right" width="420"><br>L9 · 80 cm gaps · 0.8 m/s forward command<br>6/6 gaps · 14.76 s · <a href="assets/demos/gap_student_l9_80cm.mp4">Full MP4</a></td>
     <td align="center">Foothold placement on isolated platforms · research in progress<!-- TODO: add a verified stepping-stone GIF. --></td>
   </tr>
-  <tr>
-    <th colspan="2">Blind flat-ground locomotion</th>
-  </tr>
-  <tr>
-    <td colspan="2" align="center"><img src="assets/demos/blind_flat.gif" alt="Go2 following velocity commands on flat ground in simulation" width="420"><br>Flat-ground PPO training rollout</td>
-  </tr>
 </table>
 
 ## Highlights

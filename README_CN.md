@@ -31,12 +31,6 @@ Dog-mjlab 是面向 **Unitree Go2** 四足机器人的强化学习运动控制�
     <td align="center"><img src="assets/demos/gap_student_l9_80cm.gif" alt="视觉 Gap Student 跨过六道 80 cm 宽的沟，右下角显示策略深度图" width="420"><br>L9 · 沟宽 80 cm · 前进指令 0.8 m/s<br>通过 6/6 道沟 · 14.76 秒 · <a href="assets/demos/gap_student_l9_80cm.mp4">完整 MP4</a></td>
     <td align="center">独立桩面落脚 · 研究进行中<!-- TODO：补充已核对的梅花桩 GIF。 --></td>
   </tr>
-  <tr>
-    <th colspan="2">平地盲走</th>
-  </tr>
-  <tr>
-    <td colspan="2" align="center"><img src="assets/demos/blind_flat.gif" alt="Go2 在仿真中跟踪平地速度指令" width="420"><br>平地 PPO 训练录像</td>
-  </tr>
 </table>
 
 ## 技术亮点
