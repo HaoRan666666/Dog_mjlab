@@ -20,15 +20,15 @@ Dog-mjlab is a reinforcement learning research project for the **Unitree Go2** q
     <th width="50%">Blind stair climbing</th>
   </tr>
   <tr>
-    <td align="center"><img src="assets/demos/visual_stairs_20cm.gif" alt="Go2 climbs 20 cm steps with the policy depth image at upper left" width="420"><br>20 cm steps · 1.2 m/s forward command</td>
-    <td align="center"><img src="assets/demos/blind_stairs_15cm.gif" alt="Go2 climbs 15 cm steps using proprioception" width="420"><br>15 cm steps · 1.2 m/s forward command</td>
+    <td align="center"><img src="assets/demos/gif/visual_stairs_20cm.gif" alt="Go2 climbs 20 cm steps with the policy depth image at upper left" width="420"><br>20 cm steps · 1.2 m/s forward command · <a href="assets/demos/mp4/go2_depth_stairs_20cm.mp4">Full MP4</a></td>
+    <td align="center"><img src="assets/demos/gif/blind_stairs_15cm.gif" alt="Go2 climbs 15 cm steps using proprioception" width="420"><br>15 cm steps · 1.2 m/s forward command · <a href="assets/demos/mp4/go2_blind_stairs_15cm.mp4">Full MP4</a></td>
   </tr>
   <tr>
     <th>Visual Gap Student</th>
     <th>Stepping stones</th>
   </tr>
   <tr>
-    <td align="center"><img src="assets/demos/gap_student_l9_80cm.gif" alt="Visual Gap Student crossing six 80 cm gaps with the policy depth shown at lower right" width="420"><br>L9 · 80 cm gaps · 0.8 m/s forward command<br>6/6 gaps · 14.76 s · <a href="assets/demos/gap_student_l9_80cm.mp4">Full MP4</a></td>
+    <td align="center"><img src="assets/demos/gif/gap_student_l9_80cm.gif" alt="Visual Gap Student crossing six 80 cm gaps with the policy depth shown at lower right" width="420"><br>L9 · 80 cm gaps · 0.8 m/s forward command<br>6/6 gaps · 14.76 s · <a href="assets/demos/mp4/gap_student_l9_80cm.mp4">Full MP4</a></td>
     <td align="center">Foothold placement on isolated platforms · research in progress<!-- TODO: add a verified stepping-stone GIF. --></td>
   </tr>
 </table>
