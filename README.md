@@ -17,19 +17,25 @@ Dog-mjlab is a reinforcement learning research project for the **Unitree Go2** q
 <table>
   <tr>
     <th width="50%">Visual stair climbing</th>
-    <th width="50%">Visual Gap Student</th>
+    <th width="50%">Blind stair climbing</th>
   </tr>
   <tr>
-    <td align="center">Depth-guided stair ascent<!-- TODO: add a verified visual-stairs GIF. --></td>
+    <td align="center"><img src="assets/demos/visual_stairs_20cm.gif" alt="Go2 climbs 20 cm steps with the policy depth image at upper left" width="420"><br>20 cm steps · 1.2 m/s forward command</td>
+    <td align="center"><img src="assets/demos/blind_stairs_15cm.gif" alt="Go2 climbs 15 cm steps using proprioception" width="420"><br>15 cm steps · 1.2 m/s forward command</td>
+  </tr>
+  <tr>
+    <th>Visual Gap Student</th>
+    <th>Stepping stones</th>
+  </tr>
+  <tr>
     <td align="center"><img src="assets/demos/gap_student_l9_80cm.gif" alt="Visual Gap Student crossing six 80 cm gaps with the policy depth shown at lower right" width="420"><br>L9 · 80 cm gaps · 0.8 m/s forward command<br>6/6 gaps · 14.76 s · <a href="assets/demos/gap_student_l9_80cm.mp4">Full MP4</a></td>
-  </tr>
-  <tr>
-    <th width="50%">Stepping stones</th>
-    <th width="50%">Blind locomotion</th>
-  </tr>
-  <tr>
     <td align="center">Foothold placement on isolated platforms · research in progress<!-- TODO: add a verified stepping-stone GIF. --></td>
-    <td align="center"><img src="assets/demos/blind_flat.gif" alt="Go2 following velocity commands on flat ground in simulation" width="420"><br>Flat-ground PPO training rollout</td>
+  </tr>
+  <tr>
+    <th colspan="2">Blind flat-ground locomotion</th>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><img src="assets/demos/blind_flat.gif" alt="Go2 following velocity commands on flat ground in simulation" width="420"><br>Flat-ground PPO training rollout</td>
   </tr>
 </table>
 
