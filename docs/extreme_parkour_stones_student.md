@@ -9,7 +9,7 @@
 ```bash
 TEACHER=logs/rsl_rl/go2_extreme_parkour_stones_teacher/2026-11-30_19-49-02_stones10_total_clip/model_2000.pt
 RUN=logs/rsl_rl/go2_extreme_parkour_stones_student/$(date +%Y-%m-%d_%H-%M-%S)
-./scripts/run_python.sh scripts/train_extreme_parkour_stones_student.py \
+./scripts/run_python.sh scripts/extreme_parkour/stones/train_student.py \
   --teacher-checkpoint "$TEACHER" --device cuda:0 --num-envs 32 \
   --steps-per-env 120 --iterations 5000 --save-interval 100 --log-dir "$RUN"
 ```
@@ -20,10 +20,10 @@ RUN=logs/rsl_rl/go2_extreme_parkour_stones_student/$(date +%Y-%m-%d_%H-%M-%S)
 
 ```bash
 STUDENT="$RUN/model_5000.pt"
-./scripts/run_python.sh scripts/play_extreme_parkour_stones_student.py \
+./scripts/run_python.sh scripts/extreme_parkour/stones/play_student.py \
   --checkpoint-file "$STUDENT" --device cpu --viewer viser --show-depth-images \
   --terrain-level 4 --speed 0.5
-./scripts/run_python.sh scripts/eval_extreme_parkour_stones_teacher.py --student \
+./scripts/run_python.sh scripts/extreme_parkour/stones/eval_teacher.py --student \
   --checkpoint-file "$STUDENT" --device cpu --terrain-level 4 --speed 0.5 \
   --episodes 32 --output "$RUN/eval_L4.json"
 ```

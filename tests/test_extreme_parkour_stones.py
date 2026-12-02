@@ -19,7 +19,7 @@ from mjlab.viewer.native.visualizer import MujocoNativeDebugVisualizer
 from tensorboard.backend.event_processing.event_accumulator import EventAccumulator
 
 import src.tasks  # noqa: F401
-from src.tasks.extreme_parkour.config import gap_teacher_env_cfg, gap_teacher_runner_cfg
+from src.tasks.extreme_parkour.gap.config import gap_teacher_env_cfg, gap_teacher_runner_cfg
 from src.tasks.extreme_parkour.mdp import HEADING_END, PROPRIO, SCAN
 from src.tasks.extreme_parkour.stones.config import TASK_ID, stones_teacher_env_cfg
 from src.tasks.extreme_parkour.stones.mdp import (

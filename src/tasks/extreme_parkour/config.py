@@ -1,4 +1,4 @@
-"""Extreme Parkour Teacher with the Go2 stairs controller and gap courses."""
+"""Shared Go2 environment and runner configuration for Parkour Teachers."""
 
 from dataclasses import replace
 
@@ -6,24 +6,19 @@ import mujoco
 from mjlab.envs import ManagerBasedRlEnvCfg
 from mjlab.envs.mdp import reset_root_state_uniform
 from mjlab.managers import (
-  CurriculumTermCfg, EventTermCfg, MetricsTermCfg, ObservationGroupCfg, ObservationTermCfg,
-  RewardTermCfg, TerminationTermCfg,
+  CommandTermCfg, EventTermCfg, MetricsTermCfg, ObservationGroupCfg, ObservationTermCfg,
 )
 from mjlab.rl import RslRlModelCfg, RslRlOnPolicyRunnerCfg, RslRlPpoAlgorithmCfg
 from mjlab.scene import SceneCfg
 from mjlab.sensor import ContactMatch, ContactSensorCfg
 from mjlab.sim import MujocoCfg, SimulationCfg
-from mjlab.terrains import TerrainEntityCfg
+from mjlab.terrains import TerrainEntityCfg, TerrainGeneratorCfg
 from mjlab.viewer import ViewerConfig
 
 from src.assets.robots.unitree_go2.go2_constants import get_spec
 from src.tasks.velocity.config.go2.stairs import unitree_go2_stairs_env_cfg
-from src.terrains.extreme_parkour_gap import COLUMNS, parkour_gap_terrain_cfg
 
 from . import mdp
-
-TASK_ID = "Unitree-Go2-Extreme-Parkour-Gap-Teacher"
-
 
 def _parkour_go2_spec() -> mujoco.MjSpec:
   spec = get_spec()
@@ -44,9 +39,10 @@ def _parkour_go2_spec() -> mujoco.MjSpec:
   return spec
 
 
-def gap_teacher_env_cfg(*, play: bool = False, columns: int | None = None) -> ManagerBasedRlEnvCfg:
-  if columns is None:
-    columns = 1 if play else COLUMNS
+def parkour_teacher_env_cfg(
+  *, play: bool, terrain_generator: TerrainGeneratorCfg, max_init_terrain_level: int,
+  command: CommandTermCfg, episode_length_s: float,
+) -> ManagerBasedRlEnvCfg:
   stairs = unitree_go2_stairs_env_cfg(play=play)
   robot = stairs.scene.entities["robot"]
   robot.spec_fn = _parkour_go2_spec
@@ -62,11 +58,13 @@ def gap_teacher_env_cfg(*, play: bool = False, columns: int | None = None) -> Ma
     secondary=ground, fields=("force",), reduce="netforce",
   )
   return ManagerBasedRlEnvCfg(
-    seed=1, decimation=stairs.decimation, episode_length_s=20.0, scale_rewards_by_dt=False,
+    seed=1, decimation=stairs.decimation, episode_length_s=episode_length_s, scale_rewards_by_dt=False,
     scene=SceneCfg(
       num_envs=6144 if not play else 1,
       entities={"robot": robot}, sensors=(feet, body),
-      terrain=TerrainEntityCfg(terrain_type="generator", terrain_generator=parkour_gap_terrain_cfg(columns), max_init_terrain_level=5),
+      terrain=TerrainEntityCfg(
+        terrain_type="generator", terrain_generator=terrain_generator, max_init_terrain_level=max_init_terrain_level,
+      ),
     ),
     sim=SimulationCfg(mujoco=MujocoCfg(timestep=stairs.sim.mujoco.timestep)),
     viewer=ViewerConfig(body_name="base_link", entity_name="robot", distance=3.0),
@@ -74,7 +72,7 @@ def gap_teacher_env_cfg(*, play: bool = False, columns: int | None = None) -> Ma
       "teacher": ObservationGroupCfg(terms={"parkour": ObservationTermCfg(func=mdp.teacher_observation)}),
       "critic": ObservationGroupCfg(terms={"parkour": ObservationTermCfg(func=mdp.critic_observation)}),
     },
-    commands={"parkour": mdp.GapCommandCfg(debug_vis=play)},
+    commands={"parkour": command},
     actions=stairs.actions,
     events={
       "reset_base": EventTermCfg(func=reset_root_state_uniform, mode="reset", params={"pose_range": {}, "velocity_range": {}}),
@@ -82,19 +80,13 @@ def gap_teacher_env_cfg(*, play: bool = False, columns: int | None = None) -> Ma
       **{name: term for name, term in stairs.events.items() if term.mode in ("startup", "interval")},
       "record_dynamics": EventTermCfg(func=mdp.record_dynamics, mode="startup"),
     },
-    rewards={"parkour": RewardTermCfg(func=mdp.total_reward, weight=1.0)},
-    terminations={
-      "pose_or_height": TerminationTermCfg(func=mdp.pose_termination),
-      "course_timeout": TerminationTermCfg(func=mdp.course_timeout, time_out=True),
-    },
-    curriculum={"parkour": CurriculumTermCfg(func=mdp.terrain_curriculum)},
     metrics={"parkour_contact_buffer_usage": MetricsTermCfg(func=mdp.contact_buffer_usage, per_substep=True)},
   )
 
 
-def gap_teacher_runner_cfg() -> RslRlOnPolicyRunnerCfg:
+def parkour_teacher_runner_cfg(experiment_name: str) -> RslRlOnPolicyRunnerCfg:
   return RslRlOnPolicyRunnerCfg(
-    seed=1, experiment_name="go2_extreme_parkour_gap_teacher", logger="tensorboard", upload_model=False,
+    seed=1, experiment_name=experiment_name, logger="tensorboard", upload_model=False,
     obs_groups={"actor": ("teacher",), "critic": ("critic",)},
     actor=RslRlModelCfg(
       class_name="src.tasks.extreme_parkour.rl:ParkourActor", hidden_dims=(512, 256, 128),
@@ -110,3 +102,12 @@ def gap_teacher_runner_cfg() -> RslRlOnPolicyRunnerCfg:
     ),
     num_steps_per_env=24, max_iterations=50000, save_interval=100,
   )
+
+
+def __getattr__(name: str):
+  # Older experiment configurations imported the Gap factories from here.
+  if name in ("TASK_ID", "gap_teacher_env_cfg", "gap_teacher_runner_cfg"):
+    from .gap import config as gap_config
+
+    return getattr(gap_config, name)
+  raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

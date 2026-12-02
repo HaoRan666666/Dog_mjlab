@@ -246,9 +246,9 @@ class ParkourRunner(MjlabOnPolicyRunner):
 
   def get_policy_export_metadata(self, run_path: str) -> dict[str, list | str | float]:
     env = self.env.unwrapped
-    gap = state(env)
-    action = gap.action_term
-    actuator_ids = {actuator.target.rsplit("/", 1)[-1]: actuator.id for actuator in gap.robot.spec.actuators}
+    parkour = state(env)
+    action = parkour.action_term
+    actuator_ids = {actuator.target.rsplit("/", 1)[-1]: actuator.id for actuator in parkour.robot.spec.actuators}
     controls = [actuator_ids[name] for name in action.target_names]
     model = env.sim.mj_model
     return {
@@ -256,7 +256,7 @@ class ParkourRunner(MjlabOnPolicyRunner):
       "joint_names": action.target_names,
       "joint_stiffness": model.actuator_gainprm[controls, 0].tolist(),
       "joint_damping": (-model.actuator_biasprm[controls, 2]).tolist(),
-      "default_joint_pos": gap.robot.data.default_joint_pos[0, action.target_ids].cpu().tolist(),
+      "default_joint_pos": parkour.robot.data.default_joint_pos[0, action.target_ids].cpu().tolist(),
       "command_names": list(env.command_manager.active_terms),
       "observation_names": ["teacher"],
       "obs_input": f"float32 [N,{OBS_DIM}] Extreme Parkour teacher observation",

@@ -13,7 +13,7 @@ import torch
 
 from src.tasks.extreme_parkour.stones.config import TASK_ID
 from scripts.train import TrainConfig, run_train
-from scripts.eval_extreme_parkour_stones_teacher import evaluate
+from scripts.extreme_parkour.stones.eval_teacher import evaluate
 
 ROOT = Path("logs/rsl_rl/go2_extreme_parkour_stones_teacher")
 BASE = ROOT / "2026-11-25_03-08-16_stones10_motion_fall"

@@ -77,5 +77,27 @@ if [[ -n "${DOG_MJLAB_EXTRA_LIBRARY_PATH:-}" ]]; then
   export LD_LIBRARY_PATH="$LD_LIBRARY_PATH:$DOG_MJLAB_EXTRA_LIBRARY_PATH"
 fi
 
+# Accept former script paths used by existing run commands.
+if (($#)); then
+  script_path=${1#"$PROJECT_ROOT"/}
+  case "${script_path#./}" in
+    scripts/extreme_parkour_gap_student/train.py) script_path=scripts/extreme_parkour/gap/train_student.py ;;
+    scripts/extreme_parkour_gap_student/play.py) script_path=scripts/extreme_parkour/gap/play_student.py ;;
+    scripts/extreme_parkour_gap_student/eval.py) script_path=scripts/extreme_parkour/gap/eval_student.py ;;
+    scripts/extreme_parkour_gap_teacher/eval.py) script_path=scripts/extreme_parkour/gap/eval_teacher.py ;;
+    scripts/train_extreme_parkour_stones_student.py) script_path=scripts/extreme_parkour/stones/train_student.py ;;
+    scripts/play_extreme_parkour_stones_student.py) script_path=scripts/extreme_parkour/stones/play_student.py ;;
+    scripts/eval_extreme_parkour_stones_teacher.py) script_path=scripts/extreme_parkour/stones/eval_teacher.py ;;
+    scripts/stones_ablation.py) script_path=scripts/extreme_parkour/stones/ablation.py ;;
+    scripts/download_models.py) script_path=scripts/models/download.py ;;
+    scripts/publish_model.py) script_path=scripts/models/publish.py ;;
+    scripts/list_envs.py) script_path=scripts/tools/list_envs.py ;;
+    scripts/visualize_terrain.py) script_path=scripts/tools/visualize_terrain.py ;;
+    *) script_path=$1 ;;
+  esac
+  shift
+  set -- "$script_path" "$@"
+fi
+
 # No uv sync/run here: use the installed environment without network or installs.
 exec "$PROJECT_PYTHON" "$@"

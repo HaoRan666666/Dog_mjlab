@@ -16,7 +16,7 @@ from src.perception.depth_observation import DepthObservationEnv, DepthObservati
 from src.perception.instinct_direct_depth import (
   DEPTH_NOISE_PROFILE, DirectDepthConfig, DirectDepthRuntime, apply_depth_noise, raycast_ranges_to_image_plane,
 )
-from src.tasks.extreme_parkour.config import gap_teacher_env_cfg
+from src.tasks.extreme_parkour.gap.config import gap_teacher_env_cfg
 from src.terrains.extreme_parkour_gap import LEVELS, parkour_gap_terrain_cfg
 
 IMAGE_SHAPE = (1, 58, 87)

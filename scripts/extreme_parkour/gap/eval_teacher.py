@@ -12,8 +12,8 @@ from mjlab.envs import ManagerBasedRlEnv
 from mjlab.rl import RslRlVecEnvWrapper
 
 from src.model_paths import require_checkpoint
-from src.tasks.extreme_parkour.config import gap_teacher_env_cfg, gap_teacher_runner_cfg
-from src.tasks.extreme_parkour.mdp import state
+from src.tasks.extreme_parkour.gap.config import gap_teacher_env_cfg, gap_teacher_runner_cfg
+from src.tasks.extreme_parkour.gap.mdp import state
 from src.tasks.extreme_parkour.rl import ParkourRunner
 from src.terrains.extreme_parkour_gap import HORIZONTAL_SCALE, LEVELS, NUM_GAPS
 

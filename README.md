@@ -29,7 +29,7 @@ Dog-mjlab is a reinforcement learning research project for the **Unitree Go2** q
   </tr>
   <tr>
     <td align="center"><img src="assets/demos/gif/gap_student_l9_80cm.gif" alt="Visual Gap Student crossing six 80 cm gaps with the grayscale policy depth shown at upper right" width="420"><br>L9 · 80 cm gaps · 0.8 m/s forward command<br>6/6 gaps · 14.74 s · <a href="assets/demos/mp4/gap_student_l9_80cm.mp4">Full MP4</a></td>
-    <td align="center"><img src="assets/demos/gif/stones_student_l4_20cm.gif" alt="Visual Stones Student crosses ten stepping stones with its noisy grayscale depth input shown at upper right" width="420"><br>L4 · 20 cm stones · 0.5 m/s forward command · RP1 PUFO depth noise<br>10/10 stones · 6.40 s · <a href="assets/demos/mp4/stones_student_l4_20cm.mp4">Full MP4</a></td>
+    <td align="center"><img src="assets/demos/gif/stones_student_l4_20cm.gif" alt="Visual Stones Student crosses ten stepping stones with its noisy grayscale depth input shown at upper right" width="420"><br>L4 · 20 cm stones · 0.5 m/s forward command · simulated depth noise<br>10/10 stones · 6.40 s · <a href="assets/demos/mp4/stones_student_l4_20cm.mp4">Full MP4</a></td>
   </tr>
 </table>
 
@@ -64,9 +64,11 @@ The Student minimizes action L2 loss at each control step and yaw L2 loss at eac
 | Blind stairs | `Unitree-Go2-Stairs` | Proprioceptive velocity tracking with PPO |
 | Visual stairs | `Unitree-Go2-Stairs-Depth` | Proprioception and depth CNN–GRU with PPO |
 | Gap Teacher | `Unitree-Go2-Extreme-Parkour-Gap-Teacher` | Privileged observations and scandots with PPO |
-| Gap Student | `scripts/extreme_parkour_gap_student/train.py` · `scripts/extreme_parkour_gap_student/play.py` | Depth CNN–GRU and online Teacher–Student distillation |
+| Gap Student | `scripts/extreme_parkour/gap/train_student.py` · `scripts/extreme_parkour/gap/play_student.py` | Depth CNN–GRU and online Teacher–Student distillation |
 | Stones Teacher | `Unitree-Go2-Extreme-Parkour-Stones-Teacher` | Privileged observations and scandots with PPO |
-| Stones Student | `scripts/train_extreme_parkour_stones_student.py` · `scripts/play_extreme_parkour_stones_student.py` | Depth CNN–GRU and online Teacher–Student distillation |
+| Stones Student | `scripts/extreme_parkour/stones/train_student.py` · `scripts/extreme_parkour/stones/play_student.py` | Depth CNN–GRU and online Teacher–Student distillation |
+
+Task-specific Parkour scripts live under `scripts/extreme_parkour/gap/` and `scripts/extreme_parkour/stones/`. Model downloads and publishing live under `scripts/models/`, and environment inspection tools live under `scripts/tools/`.
 
 Registered task IDs use the shared train and play launchers. The visual Gap Student uses its own training, playback and evaluation scripts. The visual Stones Student uses dedicated training and playback entry points. The Stones evaluator reports per-stone visit rates and course success. [Stones Teacher registration](src/tasks/extreme_parkour/stones/__init__.py) · [Task registration](src/tasks/velocity/config/go2/__init__.py) · [Gap Teacher registration](src/tasks/extreme_parkour/__init__.py)
 
@@ -92,8 +94,8 @@ The initial archives remain in Git. New weights are distributed separately throu
 The Stepping Stones Teacher checkpoint is also available through the model downloader. [Download v1.0.0 checkpoint](https://github.com/HaoRan666666/Dog_mjlab/releases/download/models-stones-teacher-v1.0.0/stones-teacher-v1.0.0-checkpoint.pt)
 
 ```bash
-python scripts/download_models.py --list
-python scripts/download_models.py --all
+python scripts/models/download.py --list
+python scripts/models/download.py --all
 ```
 
 Play the archived checkpoints from the repository root.
@@ -111,7 +113,7 @@ Play the archived checkpoints from the repository root.
   --checkpoint-file pretrained/go2_extreme_parkour_gap_teacher/2026-11-23_model_15000/model_15000.pt \
   --viewer viser --terrain-level 9 --no-export
 
-./scripts/run_python.sh scripts/extreme_parkour_gap_student/play.py \
+./scripts/run_python.sh scripts/extreme_parkour/gap/play_student.py \
   --checkpoint-file pretrained/go2_extreme_parkour_gap_student/2026-12-01_model_15000/model_15000.pt \
   --viewer viser --terrain-level 9 --show-depth-images
 ```
@@ -124,7 +126,7 @@ Use Linux, Python 3.11 and `uv`. GPU training uses an NVIDIA driver compatible w
 git clone https://github.com/HaoRan666666/Dog_mjlab.git
 cd Dog_mjlab
 uv sync --locked
-./scripts/run_python.sh scripts/list_envs.py
+./scripts/run_python.sh scripts/tools/list_envs.py
 ```
 
 The launchers use the repository's `.venv`.
@@ -141,9 +143,9 @@ The launchers use the repository's `.venv`.
   --env.scene.num-envs 128 --env.sim.nconmax 48 --agent.run-name gap_teacher
 
 # Download the pinned Teacher before distillation.
-python scripts/download_models.py --model gap-teacher --version v1.0.0
+python scripts/models/download.py --model gap-teacher --version v1.0.0
 
-./scripts/run_python.sh scripts/extreme_parkour_gap_student/train.py \
+./scripts/run_python.sh scripts/extreme_parkour/gap/train_student.py \
   --teacher-checkpoint pretrained/go2_extreme_parkour_gap_teacher/2026-11-23_model_15000/model_15000.pt \
   --num-envs 128 --nconmax 48
 ```

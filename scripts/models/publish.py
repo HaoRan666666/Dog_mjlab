@@ -1,4 +1,4 @@
-"""Implementation of publish_model.sh. Run with Python 3.11 or later."""
+"""Implementation of publish.sh. Run with Python 3.11 or later."""
 
 import argparse
 from datetime import date
@@ -15,7 +15,7 @@ import sys
 from tempfile import NamedTemporaryFile, TemporaryDirectory
 import time
 
-from download_models import MANIFEST, ROOT, asset_path, download, matches, read_manifest, sha256
+from download import MANIFEST, ROOT, asset_path, download, matches, read_manifest, sha256
 
 EXTENSIONS = {
   "checkpoint": {".pt", ".pth", ".ckpt"},

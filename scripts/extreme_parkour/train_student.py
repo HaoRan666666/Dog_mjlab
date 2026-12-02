@@ -1,4 +1,4 @@
-"""Distill a visual Student from a trained Extreme Parkour Gap Teacher."""
+"""Distill a visual Student from a trained Extreme Parkour Teacher."""
 
 import argparse
 import json
@@ -16,7 +16,8 @@ from src.parkour_student.training import DistillationConfig, Distiller
 
 def main(*, stones: bool = False):
   defaults = DistillationConfig()
-  parser = argparse.ArgumentParser(description=__doc__.replace("Gap", "Stones") if stones else __doc__)
+  terrain_name = "Stones" if stones else "Gap"
+  parser = argparse.ArgumentParser(description=f"Distill a visual Student from a trained Extreme Parkour {terrain_name} Teacher.")
   parser.add_argument("--teacher-checkpoint", required=True, type=Path)
   parser.add_argument("--device", default="cuda:0")
   parser.add_argument("--num-envs", type=int, default=defaults.num_envs)
@@ -84,7 +85,3 @@ def main(*, stones: bool = False):
           print(f"Saved {path}", flush=True)
   finally:
     env.close()
-
-
-if __name__ == "__main__":
-  main()

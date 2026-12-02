@@ -158,7 +158,7 @@
     "gap-student": {
       "task": "Visual Gap Student",
       "directory": "pretrained/go2_extreme_parkour_gap_student",
-      "play": "./scripts/run_python.sh scripts/extreme_parkour_gap_student/play.py --checkpoint-file {checkpoint} --viewer viser --terrain-level 9 --show-depth-images",
+      "play": "./scripts/run_python.sh scripts/extreme_parkour/gap/play_student.py --checkpoint-file {checkpoint} --viewer viser --terrain-level 9 --show-depth-images",
       "default_version": "v1.0.0",
       "versions": {
         "v1.0.0": {
@@ -171,7 +171,7 @@
           "results": "Visual simulation demo at terrain level 9 (0.80 m gaps), as shown in the README.",
           "notes": "The archive directory is dated 2026-12-01. The original training run date and commit are unverified. Resuming distillation requires the exact Teacher checkpoint from gap-teacher v1.0.0.",
           "directory": "pretrained/go2_extreme_parkour_gap_student/2026-12-01_model_15000",
-          "play_command": "./scripts/run_python.sh scripts/extreme_parkour_gap_student/play.py --checkpoint-file pretrained/go2_extreme_parkour_gap_student/2026-12-01_model_15000/model_15000.pt --viewer viser --terrain-level 9 --show-depth-images",
+          "play_command": "./scripts/run_python.sh scripts/extreme_parkour/gap/play_student.py --checkpoint-file pretrained/go2_extreme_parkour_gap_student/2026-12-01_model_15000/model_15000.pt --viewer viser --terrain-level 9 --show-depth-images",
           "assets": [
             {
               "kind": "checkpoint",
@@ -218,7 +218,7 @@
     "stones-student": {
       "task": "Visual Stepping Stones Student",
       "directory": "pretrained/go2_extreme_parkour_stones_student",
-      "play": "./scripts/run_python.sh scripts/play_extreme_parkour_stones_student.py --checkpoint-file {checkpoint} --viewer viser",
+      "play": "./scripts/run_python.sh scripts/extreme_parkour/stones/play_student.py --checkpoint-file {checkpoint} --viewer viser",
       "default_version": null,
       "versions": {}
     }

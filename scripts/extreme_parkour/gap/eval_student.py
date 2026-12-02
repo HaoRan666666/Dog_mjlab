@@ -9,7 +9,7 @@ import torch
 from src.parkour_student.checkpoint import checkpoint_depth_cfg, load_student
 from src.parkour_student.environment import ParkourDepthEnv, student_env_cfg
 from src.parkour_student.policy import StudentController
-from src.tasks.extreme_parkour.mdp import state
+from src.tasks.extreme_parkour.gap.mdp import state
 from src.terrains.extreme_parkour_gap import HORIZONTAL_SCALE, LEVELS, NUM_GAPS
 
 LANDING_WINDOW_S = 0.2

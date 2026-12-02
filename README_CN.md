@@ -29,7 +29,7 @@ Dog-mjlab 是面向 **Unitree Go2** 四足机器人的强化学习运动控制�
   </tr>
   <tr>
     <td align="center"><img src="assets/demos/gif/gap_student_l9_80cm.gif" alt="视觉 Gap Student 跨过六道 80 cm 宽的沟，右上角显示灰度策略深度图" width="420"><br>L9 · 沟宽 80 cm · 前进指令 0.8 m/s<br>通过 6/6 道沟 · 14.74 秒 · <a href="assets/demos/mp4/gap_student_l9_80cm.mp4">完整 MP4</a></td>
-    <td align="center"><img src="assets/demos/gif/stones_student_l4_20cm.gif" alt="视觉 Stones Student 踩过全部 10 根梅花桩，右上角显示带噪声的灰度深度输入" width="420"><br>L4 · 桩面边长 20 cm · 前进指令 0.5 m/s · RP1 PUFO 深度噪声<br>踩到 10/10 根桩 · 6.40 秒 · <a href="assets/demos/mp4/stones_student_l4_20cm.mp4">完整 MP4</a></td>
+    <td align="center"><img src="assets/demos/gif/stones_student_l4_20cm.gif" alt="视觉 Stones Student 踩过全部 10 根梅花桩，右上角显示带噪声的灰度深度输入" width="420"><br>L4 · 桩面边长 20 cm · 前进指令 0.5 m/s · 模拟深度噪声<br>踩到 10/10 根桩 · 6.40 秒 · <a href="assets/demos/mp4/stones_student_l4_20cm.mp4">完整 MP4</a></td>
   </tr>
 </table>
 
@@ -64,9 +64,11 @@ Student 在每个控制步计算动作 L2 损失，在每次视觉更新时计�
 | 盲走楼梯 | `Unitree-Go2-Stairs` | 基于本体观测的 PPO 速度跟踪 |
 | 视觉楼梯 | `Unitree-Go2-Stairs-Depth` | 本体观测和深度 CNN–GRU，使用 PPO |
 | 沟壑 Teacher | `Unitree-Go2-Extreme-Parkour-Gap-Teacher` | 特权观测和 scandots，使用 PPO |
-| 沟壑 Student | `scripts/extreme_parkour_gap_student/train.py` · `scripts/extreme_parkour_gap_student/play.py` | 深度 CNN–GRU 和在线 Teacher–Student 蒸馏 |
+| 沟壑 Student | `scripts/extreme_parkour/gap/train_student.py` · `scripts/extreme_parkour/gap/play_student.py` | 深度 CNN–GRU 和在线 Teacher–Student 蒸馏 |
 | 梅花桩 Teacher | `Unitree-Go2-Extreme-Parkour-Stones-Teacher` | 特权观测和 scandots，使用 PPO |
-| 梅花桩 Student | `scripts/train_extreme_parkour_stones_student.py` · `scripts/play_extreme_parkour_stones_student.py` | 深度 CNN–GRU 和在线 Teacher–Student 蒸馏 |
+| 梅花桩 Student | `scripts/extreme_parkour/stones/train_student.py` · `scripts/extreme_parkour/stones/play_student.py` | 深度 CNN–GRU 和在线 Teacher–Student 蒸馏 |
+
+跑酷专用脚本分放在 `scripts/extreme_parkour/gap/` 和 `scripts/extreme_parkour/stones/`。模型下载与发布放在 `scripts/models/`，环境与地形查看工具放在 `scripts/tools/`。
 
 已注册任务使用通用训练和播放入口。视觉沟壑 Student 使用专用的训练、播放和评估脚本。梅花桩视觉 Student 有专用训练和播放入口，评估脚本统计每桩踩踏率和赛道通关率。 [梅花桩 Teacher 注册](src/tasks/extreme_parkour/stones/__init__.py) · [速度任务注册](src/tasks/velocity/config/go2/__init__.py) · [Gap Teacher 注册](src/tasks/extreme_parkour/__init__.py)
 
@@ -92,8 +94,8 @@ Student 在每个控制步计算动作 L2 损失，在每次视觉更新时计�
 梅花桩 Teacher 权重也可通过模型下载器获取。 [下载 v1.0.0 checkpoint](https://github.com/HaoRan666666/Dog_mjlab/releases/download/models-stones-teacher-v1.0.0/stones-teacher-v1.0.0-checkpoint.pt)
 
 ```bash
-python scripts/download_models.py --list
-python scripts/download_models.py --all
+python scripts/models/download.py --list
+python scripts/models/download.py --all
 ```
 
 在仓库根目录播放归档 checkpoint。
@@ -111,7 +113,7 @@ python scripts/download_models.py --all
   --checkpoint-file pretrained/go2_extreme_parkour_gap_teacher/2026-11-23_model_15000/model_15000.pt \
   --viewer viser --terrain-level 9 --no-export
 
-./scripts/run_python.sh scripts/extreme_parkour_gap_student/play.py \
+./scripts/run_python.sh scripts/extreme_parkour/gap/play_student.py \
   --checkpoint-file pretrained/go2_extreme_parkour_gap_student/2026-12-01_model_15000/model_15000.pt \
   --viewer viser --terrain-level 9 --show-depth-images
 ```
@@ -124,7 +126,7 @@ python scripts/download_models.py --all
 git clone https://github.com/HaoRan666666/Dog_mjlab.git
 cd Dog_mjlab
 uv sync --locked
-./scripts/run_python.sh scripts/list_envs.py
+./scripts/run_python.sh scripts/tools/list_envs.py
 ```
 
 启动脚本使用仓库的 `.venv`。
@@ -141,9 +143,9 @@ uv sync --locked
   --env.scene.num-envs 128 --env.sim.nconmax 48 --agent.run-name gap_teacher
 
 # 蒸馏前下载固定版本的 Teacher
-python scripts/download_models.py --model gap-teacher --version v1.0.0
+python scripts/models/download.py --model gap-teacher --version v1.0.0
 
-./scripts/run_python.sh scripts/extreme_parkour_gap_student/train.py \
+./scripts/run_python.sh scripts/extreme_parkour/gap/train_student.py \
   --teacher-checkpoint pretrained/go2_extreme_parkour_gap_teacher/2026-11-23_model_15000/model_15000.pt \
   --num-envs 128 --nconmax 48
 ```

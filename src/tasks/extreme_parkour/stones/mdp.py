@@ -6,12 +6,13 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, cast
 
 import torch
-from mjlab.managers import CommandTerm, CommandTermCfg
+from mjlab.managers import CommandTermCfg
 
-from src.tasks.extreme_parkour import mdp as shared
 from src.terrains.extreme_parkour_stones import (
   NUM_STONES, SUPPORT_CENTERS, StonesTerrainCfg, course_supports, training_curriculum,
 )
+
+from .. import mdp as shared
 
 if TYPE_CHECKING:
   from mjlab.envs import ManagerBasedRlEnv
@@ -71,13 +72,13 @@ class StonesCommandCfg(CommandTermCfg):
     return StonesCommand(self, env)
 
 
-class StonesCommand(shared.GapCommand):
-  """Reuse the Gap observation assembler and robot state accessors."""
+class StonesCommand(shared.ParkourCommand):
+  """Track waypoints and foot support on the stepping-stone course."""
 
   cfg: StonesCommandCfg
 
   def __init__(self, cfg: StonesCommandCfg, env: ManagerBasedRlEnv):
-    CommandTerm.__init__(self, cfg, env)
+    super().__init__(cfg, env)
     if not 1 <= cfg.required_stones <= NUM_STONES:
       raise ValueError(f"required_stones must be between 1 and {NUM_STONES}.")
     self.robot = env.scene["robot"]
@@ -210,7 +211,7 @@ class StonesCommand(shared.GapCommand):
     return local + self.course_offset(env_ids)[:, None, :2]
 
   def reset(self, env_ids: torch.Tensor) -> dict[str, float]:
-    result = CommandTerm.reset(self, env_ids)
+    result = super().reset(env_ids)
     for tensor in (
       self.goal_index, self.goal_timer, self.history, self.torques, self.last_torques, self.previous_contacts,
       self.contacts, self.foot_forces, self.attempted_step, self.visited, self.valid_contacts,

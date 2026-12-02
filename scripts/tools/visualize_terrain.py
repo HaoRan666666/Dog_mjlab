@@ -4,8 +4,8 @@ Without a task, displays editable MJLab presets in ten difficulty rows.
 With a task, previews its complete training or play terrain configuration.
 
 Run with:
-  uv run python scripts/visualize_terrain.py
-  uv run python scripts/visualize_terrain.py Unitree-Go2-Stairs [--play]
+  uv run python scripts/tools/visualize_terrain.py
+  uv run python scripts/tools/visualize_terrain.py Unitree-Go2-Stairs [--play]
 """
 
 from __future__ import annotations

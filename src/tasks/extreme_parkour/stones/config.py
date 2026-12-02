@@ -7,10 +7,10 @@ from mjlab.managers import CurriculumTermCfg, MetricsTermCfg, RewardTermCfg, Ter
 from mjlab.rl import RslRlOnPolicyRunnerCfg
 from mjlab.sensor import ContactMatch, ContactSensorCfg
 
-from src.tasks.extreme_parkour.config import gap_teacher_env_cfg, gap_teacher_runner_cfg
-from src.tasks.extreme_parkour.mdp import FOOT_GEOMS, NONFOOT_GEOMS
 from src.terrains.extreme_parkour_stones import StonesLayout, original_target, parkour_stones_terrain_cfg
 
+from ..config import parkour_teacher_env_cfg, parkour_teacher_runner_cfg
+from ..mdp import FOOT_GEOMS, NONFOOT_GEOMS
 from . import mdp
 
 TASK_ID = "Unitree-Go2-Extreme-Parkour-Stones-Teacher"
@@ -22,12 +22,11 @@ def stones_teacher_env_cfg(
 ) -> ManagerBasedRlEnvCfg:
   if curriculum is None:
     curriculum = not play
-  cfg = gap_teacher_env_cfg(play=play, columns=1)
-  assert cfg.scene.terrain is not None
-  cfg.scene.terrain.terrain_generator = parkour_stones_terrain_cfg(
-    curriculum=curriculum, target=target, columns=columns,
+  cfg = parkour_teacher_env_cfg(
+    play=play,
+    terrain_generator=parkour_stones_terrain_cfg(curriculum=curriculum, target=target, columns=columns),
+    max_init_terrain_level=0, command=mdp.StonesCommandCfg(debug_vis=play), episode_length_s=16.0,
   )
-  cfg.scene.terrain.max_init_terrain_level = 0
   feet, body = cfg.scene.sensors
   body = replace(body, primary=replace(body.primary, pattern=(*NONFOOT_GEOMS, ".*_hip_collision")))
   cfg.scene.sensors = (feet, body, ContactSensorCfg(
@@ -36,8 +35,6 @@ def stones_teacher_env_cfg(
     secondary=ContactMatch(mode="body", pattern="terrain"),
     fields=("found", "force", "pos", "normal"), reduce="maxforce", num_slots=mdp.CONTACT_SLOTS,
   ))
-  cfg.episode_length_s = 16.0
-  cfg.commands = {"parkour": mdp.StonesCommandCfg(debug_vis=play)}
   cfg.terminations = {
     "fall_or_leave_course": TerminationTermCfg(func=mdp.fall_or_leave_course),
     "finish_course": TerminationTermCfg(func=mdp.finish_course, time_out=True),
@@ -54,8 +51,8 @@ def stones_teacher_env_cfg(
 
 
 def stones_teacher_runner_cfg() -> RslRlOnPolicyRunnerCfg:
-  cfg = gap_teacher_runner_cfg()
+  cfg = parkour_teacher_runner_cfg("go2_extreme_parkour_stones_teacher")
   return replace(
-    cfg, experiment_name="go2_extreme_parkour_stones_teacher",
+    cfg,
     algorithm=replace(cfg.algorithm, class_name="src.tasks.extreme_parkour.stones.rl:StonesPPO"),
   )

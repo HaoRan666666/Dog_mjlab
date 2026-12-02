@@ -8,6 +8,7 @@ import unittest
 
 import torch
 
+from src.perception.instinct_direct_depth import LEGACY_DEPTH_NOISE_PROFILE
 from src.playback.depth_images import depth_snapshot
 from src.parkour_student.checkpoint import checkpoint_depth_cfg, load_student, load_teacher, new_actor, save_student
 from src.parkour_student.environment import (
@@ -202,7 +203,7 @@ class ParkourStudentTest(unittest.TestCase):
     _, noisy_payload = load_student(student_file, "cpu")
     assert noisy_payload["contract"]["depth_camera"]["noise_profile"] == "depth_noise"
     assert checkpoint_depth_cfg(noisy_payload) == NOISY_DEPTH_CFG
-    noisy_payload["contract"]["depth_camera"]["noise_profile"] = "rp1_pufo"
+    noisy_payload["contract"]["depth_camera"]["noise_profile"] = LEGACY_DEPTH_NOISE_PROFILE
     torch.save(noisy_payload, student_file)
     _, legacy_payload = load_student(student_file, "cpu")
     assert checkpoint_depth_cfg(legacy_payload) == NOISY_DEPTH_CFG

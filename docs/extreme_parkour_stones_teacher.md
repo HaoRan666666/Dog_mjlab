@@ -133,12 +133,12 @@ STONES_CKPT=logs/rsl_rl/go2_extreme_parkour_stones_teacher/2026-11-25_02-00-46_s
 ./run_play.sh "$TASK" --checkpoint-file "$STONES_CKPT" --viewer native --no-export --speed 0.5 --terrain-level 2
 
 # 固定目标评估，记录到达率、完整通关率、逐桩访问率和每回合进度
-./scripts/run_python.sh scripts/eval_extreme_parkour_stones_teacher.py \
+./scripts/run_python.sh scripts/extreme_parkour/stones/eval_teacher.py \
   --checkpoint-file "$STONES_CKPT" --num-envs 8 --episodes 32 --speed 0.5 \
   --output "$(dirname "$STONES_CKPT")/fixed_target_eval_32.json"
 
 # 重建几何和 Scandots 报告并与编译几何射线核对
-MPLBACKEND=Agg ./scripts/run_python.sh scripts/eval_extreme_parkour_stones_teacher.py \
+MPLBACKEND=Agg ./scripts/run_python.sh scripts/extreme_parkour/stones/eval_teacher.py \
   --device cpu --inspect-dir docs/reports/extreme_parkour_stones
 
 # Stones、Gap Teacher 和 Gap Student 单元与集成回归

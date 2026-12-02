@@ -64,7 +64,3 @@ def main(*, stones: bool = False):
         NativeMujocoViewer(wrapper, policy).run()
   finally:
     env.close()
-
-
-if __name__ == "__main__":
-  main()

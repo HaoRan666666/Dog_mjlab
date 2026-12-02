@@ -8,7 +8,7 @@
 | --- | --- |
 | `scripts/extreme_parkour_gap_student/train.py` | Git 将梅花桩分支对旧 Gap Student 脚本的修改映射到了 main 的新路径。沿用 main 的深度噪声开关和续训相机契约检查，通过梅花桩的任务参数选择地形、Teacher 校验、课程默认列数、日志目录和保存格式。环境使用已确认的相机配置。两套入口继续使用同一蒸馏循环，沿用各自默认训练参数。 |
 | `scripts/play.py` | 保留 main 的固定台阶高度、Gap 固定等级、模型归档路径校验和导出目录。按命令配置类型为 Stones Teacher 增加固定速度及 L0–L4 选项，Gap 继续使用原来的 L0–L9 和地形生成器。 |
-| `src/parkour_student/checkpoint.py` | 保留 main 的档案路径校验和旧 `rp1_pufo` 配置迁移。合入 Stones Teacher 任务标记、独立 Student 格式标识和按任务读取的 Actor 配置。保留 Gap 的版本号与格式、权重键/形状/类型校验和 Teacher 权重哈希。 |
+| `src/parkour_student/checkpoint.py` | 保留 main 的档案路径校验和旧版深度噪声配置迁移。合入 Stones Teacher 任务标记、独立 Student 格式标识和按任务读取的 Actor 配置。保留 Gap 的版本号与格式、权重键/形状/类型校验和 Teacher 权重哈希。 |
 
 自动合并后也检查了共享环境和调用者。Stones Student 的训练及播放包装脚本已连接到 main 的新 Gap Student 路径。Student 环境按任务选择各自的 Teacher 配置，再添加深度观测。梅花桩分支对 Gap 脚尖边缘计数的无调用者提取被移除，Gap 边缘奖励保持原公式，Stones 则依据桩面几何与真实支撑接触计算。梅花桩工作树四处未提交改动提供的噪声功能已由 main 的 `apply_depth_noise` 和训练入口覆盖，噪声实现主体逐行一致，旧噪声标识通过读取迁移兼容。
 

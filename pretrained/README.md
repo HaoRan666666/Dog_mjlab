@@ -11,20 +11,20 @@
 在仓库根目录使用 Python 3.11 或更新版本。下载器使用标准库并读取系统代理环境变量，如 `HTTPS_PROXY`。
 
 ```bash
-python scripts/download_models.py --list
-python scripts/download_models.py --model stairs-depth
-python scripts/download_models.py --model gap-teacher
-python scripts/download_models.py --model gap-student --version v1.0.0
-python scripts/download_models.py --all
+python scripts/models/download.py --list
+python scripts/models/download.py --model stairs-depth
+python scripts/models/download.py --model gap-teacher
+python scripts/models/download.py --model gap-student --version v1.0.0
+python scripts/models/download.py --all
 ```
 
-`--all` 选取各任务已固定的默认版本。梅花桩 Teacher 的默认版本为 `v1.0.0`（15000 轮），可用 `--model stones-teacher` 单独下载。Student 目前可使用训练日志中的 checkpoint。
+`--all` 选取各任务已固定的默认版本。梅花桩 Teacher 的默认版本为 `v1.0.0`（15000 轮），可用 `--model stones-teacher` 单独下载。梅花桩 Student 可使用训练日志或本地归档 `pretrained/go2_extreme_parkour_stones_student/2026-12-02_model_15000_depth_noise/`中的 checkpoint。
 
 已有文件校验通过时会跳过。若路径已存在但 SHA256 不同，请先自行备份或移走文件再重试。也可以离线校验已有归档。
 
 ```bash
-python scripts/download_models.py --all --verify-local
-python scripts/download_models.py --model gap-teacher --version v1.0.0 --verify-local
+python scripts/models/download.py --all --verify-local
+python scripts/models/download.py --model gap-teacher --version v1.0.0 --verify-local
 ```
 
 播放和蒸馏命令见 [README](../README_CN.md#预训练模型)。恢复已归档的 PPO 训练时，可显式指定 checkpoint。训练参数应与该次实验相匹配。
@@ -42,7 +42,7 @@ python scripts/download_models.py --model gap-teacher --version v1.0.0 --verify-
 在本地或训练服务器安装 GitHub CLI 及 Python 3.11 或更新版本。用 `gh auth login` 或工具支持的 `GH_TOKEN` 环境变量认证。凭据需要目标仓库的 Contents 写权限，签发的 Release 面向公开下载。先备份源文件并核对发布计划。
 
 ```bash
-bash scripts/publish_model.sh --model gap-student --version v1.1.0 \
+bash scripts/models/publish.sh --model gap-student --version v1.1.0 \
   --checkpoint /path/to/model_15000.pt --iteration 15000 --dry-run
 ```
 

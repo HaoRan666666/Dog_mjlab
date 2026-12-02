@@ -12,7 +12,7 @@ from tensordict import TensorDict
 
 from src.model_paths import require_checkpoint
 from src.perception.instinct_direct_depth import DEPTH_NOISE_PROFILE, LEGACY_DEPTH_NOISE_PROFILE
-from src.tasks.extreme_parkour.config import gap_teacher_runner_cfg
+from src.tasks.extreme_parkour.gap.config import gap_teacher_runner_cfg
 from src.tasks.extreme_parkour.mdp import HISTORY, HISTORY_PROPRIO, OBS_DIM, PROPRIO
 from src.tasks.extreme_parkour.rl import ParkourActor
 

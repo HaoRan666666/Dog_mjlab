@@ -16,12 +16,12 @@ from mjlab.tasks.registry import load_env_cfg
 from mjlab.terrains.terrain_generator import TerrainGenerator
 from mjlab.viewer.debug_visualizer import DebugVisualizer
 
-from src.tasks.extreme_parkour.config import TASK_ID, gap_teacher_env_cfg, gap_teacher_runner_cfg
+from src.tasks.extreme_parkour.gap.config import TASK_ID, gap_teacher_env_cfg, gap_teacher_runner_cfg
 from src.tasks.extreme_parkour.mdp import (
   CRITIC_HEADING_END, CRITIC_HEADING_START, CRITIC_HISTORY_START, CRITIC_PROPRIO,
   FOOT_GEOMS, HEADING_END, HEADING_START, OBS_DIM, PROPRIO, REWARD_WEIGHTS,
-  course_timeout, reward_terms, state, terrain_curriculum, total_reward,
 )
+from src.tasks.extreme_parkour.gap.mdp import course_timeout, reward_terms, state, terrain_curriculum, total_reward
 from src.tasks.extreme_parkour.rl import EXPLICIT_START, HISTORY_START, PRIV_START, ParkourRunner
 from src.tasks.velocity.config.go2.stairs import unitree_go2_stairs_env_cfg
 from src.tasks.velocity.config.go2.stairs_depth import unitree_go2_stairs_depth_env_cfg

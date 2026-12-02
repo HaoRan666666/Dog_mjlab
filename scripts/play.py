@@ -106,7 +106,7 @@ def _run_play(task_id: str, cfg: PlayConfig, controller):
     env_cfg.events["reset_base"].params["pose_range"] = {}
 
   if cfg.speed is not None or cfg.terrain_level is not None:
-    from src.tasks.extreme_parkour.mdp import GapCommandCfg
+    from src.tasks.extreme_parkour.gap.mdp import GapCommandCfg
     from src.tasks.extreme_parkour.stones.mdp import StonesCommandCfg
 
     parkour_command = env_cfg.commands.get("parkour")
@@ -189,7 +189,7 @@ def _run_play(task_id: str, cfg: PlayConfig, controller):
     else:
       raise ValueError(
         "Trained playback requires --checkpoint-file /path/to/model.pt. "
-        "List archives with python scripts/download_models.py --list."
+        "List archives with python scripts/models/download.py --list."
       )
     log_dir = resume_path.parent
 

@@ -23,9 +23,9 @@ def require_checkpoint(path: Path) -> Path:
       for version, entry in model["versions"].items():
         if any(asset["path"] == relative for asset in entry["assets"]):
           if entry["status"] == "published":
-            message += f"\nFrom the repository root: python scripts/download_models.py --model {name} --version {version}"
+            message += f"\nFrom the repository root: python scripts/models/download.py --model {name} --version {version}"
           else:
             message += f"\nRelease pending for {name} {version}. Restore the archived file from a checkout or backup. See pretrained/README.md."
           raise FileNotFoundError(message)
-    message += "\nFrom the repository root: python scripts/download_models.py --list"
+    message += "\nFrom the repository root: python scripts/models/download.py --list"
   raise FileNotFoundError(message)
