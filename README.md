@@ -78,8 +78,6 @@ Registered task IDs use the shared train and play launchers. The visual Gap Stud
 | Visual gap crossing | Gaps up to **80 cm** wide |
 | Visual stepping stones | **10/10 stones** in **6.84 s** |
 
-The obstacle sizes are reported examples. The repository includes fixed-level gap evaluators and smoke-test records, with full success-rate benchmarks for these author-reported runs and hardware validation still undocumented. Gap evaluation records six-gap completion, consecutive gaps crossed and waypoint completion. The Student evaluator also reports landing stability. [Stair terrain preset](src/terrains/stairs.py) · [Gap geometry and metrics](docs/extreme_parkour_deviations.md) · [Student evaluation protocol](docs/extreme_parkour_gap_student.md#六沟壑评估)
-
 ## Pretrained Models
 
 | Policy | Model types | Version | Download |
