@@ -18,7 +18,7 @@ python scripts/download_models.py --model gap-student --version v1.0.0
 python scripts/download_models.py --all
 ```
 
-`--all` 选取各任务已固定的默认版本。Stepping Stones 目前是独立开发分支，Teacher 的版本为 `v1.0.0`（15000 轮），可用 `--model stones-teacher` 单独下载。Student 当前只有开发日志中的中间权重。
+`--all` 选取各任务已固定的默认版本。梅花桩 Teacher 的默认版本为 `v1.0.0`（15000 轮），可用 `--model stones-teacher` 单独下载。Student 目前可使用训练日志中的 checkpoint。
 
 已有文件校验通过时会跳过。若路径已存在但 SHA256 不同，请先自行备份或移走文件再重试。也可以离线校验已有归档。
 

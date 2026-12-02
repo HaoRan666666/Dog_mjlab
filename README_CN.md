@@ -68,7 +68,7 @@ Student 在每个控制步计算动作 L2 损失，在每次视觉更新时计�
 | 梅花桩 Teacher | `Unitree-Go2-Extreme-Parkour-Stones-Teacher` | 特权观测和 scandots，使用 PPO |
 | 梅花桩 Student | `scripts/train_extreme_parkour_stones_student.py` · `scripts/play_extreme_parkour_stones_student.py` | 深度 CNN–GRU 和在线 Teacher–Student 蒸馏 |
 
-已注册任务使用通用训练和播放入口。视觉沟壑 Student 使用专用的训练、播放和评估脚本。梅花桩 Teacher 和 Student 均位于 `feat/extreme-parkour-stones-teacher` 分支，评估脚本统计每桩踩踏率和赛道通关率。 [速度任务注册](src/tasks/velocity/config/go2/__init__.py) · [Gap Teacher 注册](src/tasks/extreme_parkour/__init__.py)
+已注册任务使用通用训练和播放入口。视觉沟壑 Student 使用专用的训练、播放和评估脚本。梅花桩视觉 Student 有专用训练和播放入口，评估脚本统计每桩踩踏率和赛道通关率。 [梅花桩 Teacher 注册](src/tasks/extreme_parkour/stones/__init__.py) · [速度任务注册](src/tasks/velocity/config/go2/__init__.py) · [Gap Teacher 注册](src/tasks/extreme_parkour/__init__.py)
 
 ## 实验结果
 
@@ -89,7 +89,7 @@ Student 在每个控制步计算动作 L2 损失，在每次视觉更新时计�
 
 首批归档仍随 Git 提供，后续权重通过 Release 单独下载。参见 [模型索引与维护指南](pretrained/README.md) 和 [GitHub Releases](https://github.com/HaoRan666666/Dog_mjlab/releases)。
 
-Stepping Stones Teacher 使用独立开发分支。 [下载 v1.0.0 checkpoint](https://github.com/HaoRan666666/Dog_mjlab/releases/download/models-stones-teacher-v1.0.0/stones-teacher-v1.0.0-checkpoint.pt)
+梅花桩 Teacher 权重也可通过模型下载器获取。 [下载 v1.0.0 checkpoint](https://github.com/HaoRan666666/Dog_mjlab/releases/download/models-stones-teacher-v1.0.0/stones-teacher-v1.0.0-checkpoint.pt)
 
 ```bash
 python scripts/download_models.py --list

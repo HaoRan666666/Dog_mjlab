@@ -22,6 +22,7 @@ from .environment import (
 from .policy import DEPTH_OUTPUT, HIDDEN, TERRAIN_LATENT, YAW_SCALE, YAW_SLICE, YAW_THRESHOLD, ParkourStudent
 
 FORMAT = "extreme_parkour_gap_student"
+STONES_FORMAT = "extreme_parkour_stones_student"
 VERSION = 1
 CONTRACT = {
   "actor_observation": OBS_DIM, "proprio": PROPRIO, "history": (HISTORY, HISTORY_PROPRIO),
@@ -51,8 +52,13 @@ def checkpoint_depth_cfg(payload: dict) -> ParkourDepthConfig:
   raise ValueError("Student checkpoint observation, camera or yaw contract differs.")
 
 
-def new_actor() -> ParkourActor:
-  cfg = gap_teacher_runner_cfg()
+def new_actor(*, stones: bool = False) -> ParkourActor:
+  if stones:
+    from src.tasks.extreme_parkour.stones.config import stones_teacher_runner_cfg
+
+    cfg = stones_teacher_runner_cfg()
+  else:
+    cfg = gap_teacher_runner_cfg()
   return ParkourActor(
     TensorDict({"teacher": torch.zeros(1, OBS_DIM)}, batch_size=[1]), cfg.obs_groups, "actor", 12,
     hidden_dims=cfg.actor.hidden_dims, activation=cfg.actor.activation,
@@ -76,22 +82,27 @@ def _load_checked(module, weights, label: str) -> None:
   module.load_state_dict(weights, strict=True)
 
 
-def load_teacher(path: Path, device: str) -> tuple[ParkourActor, str]:
+def load_teacher(path: Path, device: str, *, stones: bool = False) -> tuple[ParkourActor, str]:
   serialized = require_checkpoint(path).read_bytes()
   payload = torch.load(io.BytesIO(serialized), map_location="cpu", weights_only=True)
   if not isinstance(payload, dict) or "format" in payload or "actor_state_dict" not in payload:
-    raise ValueError("Expected an Extreme Parkour Gap Teacher checkpoint with actor_state_dict.")
-  actor = new_actor()
+    raise ValueError("Expected an Extreme Parkour Teacher checkpoint with actor_state_dict.")
+  from src.tasks.extreme_parkour.stones.config import TASK_ID as STONES_TEACHER_ID
+
+  if (payload.get("task_id") == STONES_TEACHER_ID) != stones:
+    raise ValueError("Teacher checkpoint belongs to a different terrain task.")
+  actor = new_actor(stones=stones)
   _load_checked(actor, payload["actor_state_dict"], "Teacher Actor")
   actor.use_history = True
   actor.use_estimator = False
   return actor.eval().requires_grad_(False).to(device), hashlib.sha256(serialized).hexdigest()
 
 
-def load_student(path: Path, device: str) -> tuple[ParkourStudent, dict]:
+def load_student(path: Path, device: str, *, stones: bool = False) -> tuple[ParkourStudent, dict]:
   payload = torch.load(require_checkpoint(path), map_location="cpu", weights_only=True)
-  if not isinstance(payload, dict) or payload.get("format") != FORMAT or payload.get("version") != VERSION:
-    raise ValueError("Expected a version-1 Extreme Parkour Gap Student checkpoint.")
+  expected_format = STONES_FORMAT if stones else FORMAT
+  if not isinstance(payload, dict) or payload.get("format") != expected_format or payload.get("version") != VERSION:
+    raise ValueError("Expected a version-1 Student checkpoint for the selected terrain.")
   checkpoint_depth_cfg(payload)
   if type(payload.get("iteration")) is not int or payload["iteration"] < 1:
     raise ValueError("Invalid Student training iteration.")
@@ -99,7 +110,7 @@ def load_student(path: Path, device: str) -> tuple[ParkourStudent, dict]:
     raise ValueError("Invalid Student Teacher provenance hash.")
   if not isinstance(payload.get("training"), dict) or not isinstance(payload.get("optimizer_state_dict"), dict):
     raise ValueError("Student checkpoint requires the training config and optimizer state.")
-  model = ParkourStudent(new_actor())
+  model = ParkourStudent(new_actor(stones=stones))
   _load_checked(model.actor, payload.get("student_actor_state_dict"), "Student Actor")
   _load_checked(model.depth_encoder, payload.get("depth_encoder_state_dict"), "Depth Encoder")
   return model.to(device), payload
@@ -107,10 +118,10 @@ def load_student(path: Path, device: str) -> tuple[ParkourStudent, dict]:
 
 def save_student(
   path: Path, model: ParkourStudent, optimizer, training: dict, iteration: int, teacher_hash: str,
-  *, depth_cfg: ParkourDepthConfig = DEFAULT_DEPTH_CFG,
+  *, depth_cfg: ParkourDepthConfig = DEFAULT_DEPTH_CFG, stones: bool = False,
 ):
   payload = {
-    "format": FORMAT, "version": VERSION, "contract": _contract(depth_cfg),
+    "format": STONES_FORMAT if stones else FORMAT, "version": VERSION, "contract": _contract(depth_cfg),
     "student_actor_state_dict": model.actor.state_dict(),
     "depth_encoder_state_dict": model.depth_encoder.state_dict(),
     "optimizer_state_dict": optimizer.state_dict(), "training": training,

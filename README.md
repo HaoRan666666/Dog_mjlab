@@ -68,7 +68,7 @@ The Student minimizes action L2 loss at each control step and yaw L2 loss at eac
 | Stones Teacher | `Unitree-Go2-Extreme-Parkour-Stones-Teacher` | Privileged observations and scandots with PPO |
 | Stones Student | `scripts/train_extreme_parkour_stones_student.py` · `scripts/play_extreme_parkour_stones_student.py` | Depth CNN–GRU and online Teacher–Student distillation |
 
-Registered task IDs use the shared train and play launchers. The visual Gap Student uses its own training, playback and evaluation scripts. Both Stones policies are available on `feat/extreme-parkour-stones-teacher`. The Stones evaluator reports per-stone visit rates and course success. [Task registration](src/tasks/velocity/config/go2/__init__.py) · [Gap Teacher registration](src/tasks/extreme_parkour/__init__.py)
+Registered task IDs use the shared train and play launchers. The visual Gap Student uses its own training, playback and evaluation scripts. The visual Stones Student uses dedicated training and playback entry points. The Stones evaluator reports per-stone visit rates and course success. [Stones Teacher registration](src/tasks/extreme_parkour/stones/__init__.py) · [Task registration](src/tasks/velocity/config/go2/__init__.py) · [Gap Teacher registration](src/tasks/extreme_parkour/__init__.py)
 
 ## Experimental Results
 
@@ -89,7 +89,7 @@ Registered task IDs use the shared train and play launchers. The visual Gap Stud
 
 The initial archives remain in Git. New weights are distributed separately through Releases. See the [model index and maintenance guide](pretrained/README.md) and [GitHub Releases](https://github.com/HaoRan666666/Dog_mjlab/releases).
 
-Stepping Stones Teacher uses the separate development branch. [Download v1.0.0 checkpoint](https://github.com/HaoRan666666/Dog_mjlab/releases/download/models-stones-teacher-v1.0.0/stones-teacher-v1.0.0-checkpoint.pt)
+The Stepping Stones Teacher checkpoint is also available through the model downloader. [Download v1.0.0 checkpoint](https://github.com/HaoRan666666/Dog_mjlab/releases/download/models-stones-teacher-v1.0.0/stones-teacher-v1.0.0-checkpoint.pt)
 
 ```bash
 python scripts/download_models.py --list
