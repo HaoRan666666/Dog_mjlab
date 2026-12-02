@@ -30,14 +30,16 @@ REFERENCE_COMMIT = "8c364e1001734097aac58e5033a1b5076925d3c5"
 BASELINE_TYPE = "rp1_direct_depth"
 DEPTH_CONVENTION = "optical_top_down_v1"
 MAXCROP_PROFILE = "optical_z_maxcrop18_reset_v2"
-RP1_PUFO_PROFILE = "rp1_pufo"
+DEPTH_NOISE_PROFILE = "depth_noise"
+LEGACY_DEPTH_NOISE_PROFILE = "rp1_pufo"
+CROP18_PROFILE = "optical_z_crop18_min10cm_v1"
 PROOF_CAMERA_PROFILE = "optical_z_proof_crop2_v1"
 
 
 @dataclass(frozen=True)
 class DirectDepthConfig:
     processing_profile: str = "legacy_rp1"
-    noise_profile: Literal["none", "rp1_pufo"] = "none"
+    noise_profile: Literal["none", "depth_noise"] = "none"
     depth_convention: str = DEPTH_CONVENTION
     width: int = 64
     height: int = 36
@@ -65,6 +67,12 @@ class DirectDepthConfig:
         -0.25121840449386046,
         0.25558171377860706,
     )
+
+    def __post_init__(self) -> None:
+        if self.noise_profile == LEGACY_DEPTH_NOISE_PROFILE:
+            object.__setattr__(self, "noise_profile", DEPTH_NOISE_PROFILE)
+        if self.processing_profile == LEGACY_DEPTH_NOISE_PROFILE:
+            object.__setattr__(self, "processing_profile", CROP18_PROFILE)
 
     @property
     def output_height(self) -> int:
@@ -94,7 +102,7 @@ class DirectDepthConfig:
         return (self.num_output_frames - 1) * self.history_skip_frames + self.max_delay_frames + 1
 
     def validate(self) -> None:
-        if self.noise_profile not in {"none", RP1_PUFO_PROFILE}:
+        if self.noise_profile not in {"none", DEPTH_NOISE_PROFILE}:
             raise ValueError(f"Unknown depth noise profile: {self.noise_profile}")
         if self.depth_convention != DEPTH_CONVENTION:
             raise ValueError(
@@ -105,9 +113,9 @@ class DirectDepthConfig:
                 raise ValueError("PROOF camera requires 27x48 (HxW) with a 2-pixel crop on each side")
         elif (self.width, self.height) != (64, 36):
             raise ValueError("Direct depth requires a 64x36 source image")
-        if self.processing_profile not in {"legacy_rp1", MAXCROP_PROFILE, RP1_PUFO_PROFILE, PROOF_CAMERA_PROFILE}:
+        if self.processing_profile not in {"legacy_rp1", MAXCROP_PROFILE, CROP18_PROFILE, PROOF_CAMERA_PROFILE}:
             raise ValueError(f"Unknown depth processing profile: {self.processing_profile}")
-        expected = {MAXCROP_PROFILE: (18, 32), RP1_PUFO_PROFILE: (18, 36),
+        expected = {MAXCROP_PROFILE: (18, 32), CROP18_PROFILE: (18, 36),
                     PROOF_CAMERA_PROFILE: (23, 44), "legacy_rp1": (36, 32)}[self.processing_profile]
         if (self.output_height, self.output_width) != expected:
             raise ValueError(f"Depth profile requires output shape {expected}")
@@ -153,8 +161,8 @@ def depth_config_for_profile(profile: str, base: DirectDepthConfig | None = None
     cfg = base or DirectDepthConfig()
     if profile == "legacy_rp1":
         return cfg
-    if profile == RP1_PUFO_PROFILE:
-        return replace(cfg, processing_profile=profile, crop=(18, 0, 14, 14),
+    if profile in {CROP18_PROFILE, LEGACY_DEPTH_NOISE_PROFILE}:
+        return replace(cfg, processing_profile=CROP18_PROFILE, crop=(18, 0, 14, 14),
                        position_error=.02, angle_error_rad=0.,
                        angle_error_rpy_rad=tuple(math.radians(x) for x in (3., 10., 3.)),
                        installation_frame="camera_link", installation_position_parent_frame=True)
@@ -240,8 +248,8 @@ def _gaussian_blur(depth: torch.Tensor, *, sigma_one: bool = False) -> torch.Ten
     return F.conv2d(F.pad(depth[:, None], (1, 1, 1, 1), mode="reflect"), kernel)[:, 0]
 
 
-def _rp1_pufo_noise(depth: torch.Tensor) -> torch.Tensor:
-    """Pinned PUFO pipeline: Gaussian, scale, random convolution, dead/saturated pixels."""
+def apply_depth_noise(depth: torch.Tensor) -> torch.Tensor:
+    """Apply Gaussian noise, depth scaling, random convolution and defective pixels."""
     depth = depth + torch.randn_like(depth) * .01 * ((depth >= .1) & (depth <= 2.5))
     # Source operations use one Bernoulli gate per batch, with per-image scales.
     if random.random() <= .5:
@@ -278,8 +286,8 @@ def preprocess_depth(
     cfg.validate()
     if raw_depth.ndim != 3 or raw_depth.shape[-2:] != (cfg.height, cfg.width):
         raise ValueError(f"raw_depth must have shape [B, {cfg.height}, {cfg.width}], got {tuple(raw_depth.shape)}")
-    rp1_pufo = cfg.processing_profile == RP1_PUFO_PROFILE
-    maxcrop = cfg.processing_profile in {MAXCROP_PROFILE, RP1_PUFO_PROFILE, PROOF_CAMERA_PROFILE}
+    crop18 = cfg.processing_profile == CROP18_PROFILE
+    maxcrop = crop18 or cfg.processing_profile in {MAXCROP_PROFILE, PROOF_CAMERA_PROFILE}
     if maxcrop:
         depth = torch.where(torch.isfinite(raw_depth) & (raw_depth >= 0), raw_depth,
                             torch.full_like(raw_depth, cfg.max_distance)).clamp(0, cfg.max_distance)
@@ -287,11 +295,11 @@ def preprocess_depth(
         depth = _sanitize_depth(raw_depth, cfg.max_distance)
     up, down, left, right = cfg.crop
     depth = depth[:, up : cfg.height - down, left : cfg.width - right]
-    if enable_noise and (rp1_pufo or cfg.noise_profile == RP1_PUFO_PROFILE):
-        depth = _rp1_pufo_noise(depth)
+    if enable_noise and (crop18 or cfg.noise_profile == DEPTH_NOISE_PROFILE):
+        depth = apply_depth_noise(depth)
     elif enable_noise and not maxcrop:
         depth = _apply_domain_randomization(depth)
-    min_depth = .1 if rp1_pufo else cfg.min_distance
+    min_depth = .1 if crop18 else cfg.min_distance
     depth = _gaussian_blur(depth, sigma_one=maxcrop).clamp(min_depth, cfg.max_distance)
     normalized = (depth - min_depth) / (cfg.max_distance - min_depth)
     return normalized.mul(255.0).round().to(torch.uint8)

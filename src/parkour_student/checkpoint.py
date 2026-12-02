@@ -11,11 +11,14 @@ import torch
 from tensordict import TensorDict
 
 from src.model_paths import require_checkpoint
+from src.perception.instinct_direct_depth import DEPTH_NOISE_PROFILE, LEGACY_DEPTH_NOISE_PROFILE
 from src.tasks.extreme_parkour.config import gap_teacher_runner_cfg
 from src.tasks.extreme_parkour.mdp import HISTORY, HISTORY_PROPRIO, OBS_DIM, PROPRIO
 from src.tasks.extreme_parkour.rl import ParkourActor
 
-from .environment import CAMERA_INTERVAL, DEFAULT_DEPTH_CFG, IMAGE_SHAPE, ORIGINAL_DEPTH_CFG, ParkourDepthConfig
+from .environment import (
+  CAMERA_INTERVAL, DEFAULT_DEPTH_CFG, IMAGE_SHAPE, ORIGINAL_DEPTH_CFG, NOISY_DEPTH_CFG, ParkourDepthConfig,
+)
 from .policy import DEPTH_OUTPUT, HIDDEN, TERRAIN_LATENT, YAW_SCALE, YAW_SLICE, YAW_THRESHOLD, ParkourStudent
 
 FORMAT = "extreme_parkour_gap_student"
@@ -37,8 +40,13 @@ def _contract(depth_cfg: ParkourDepthConfig) -> dict:
 
 
 def checkpoint_depth_cfg(payload: dict) -> ParkourDepthConfig:
-  for depth_cfg in (DEFAULT_DEPTH_CFG, ORIGINAL_DEPTH_CFG):
-    if payload.get("contract") == _contract(depth_cfg):
+  contract = payload.get("contract")
+  if isinstance(contract, dict):
+    camera = contract.get("depth_camera")
+    if isinstance(camera, dict) and camera.get("noise_profile") == LEGACY_DEPTH_NOISE_PROFILE:
+      contract = {**contract, "depth_camera": {**camera, "noise_profile": DEPTH_NOISE_PROFILE}}
+  for depth_cfg in (DEFAULT_DEPTH_CFG, ORIGINAL_DEPTH_CFG, NOISY_DEPTH_CFG):
+    if contract == _contract(depth_cfg):
       return depth_cfg
   raise ValueError("Student checkpoint observation, camera or yaw contract differs.")
 

@@ -92,6 +92,8 @@ STUDENT_RUN=logs/rsl_rl/go2_extreme_parkour_gap_student/gap_phase2
 
 新训练使用固定俯视 30°。续训、播放和评估从 Student checkpoint 恢复相机标定，旧 checkpoint 沿用原来的 0° 标称角及 ±5° 安装随机化。
 
+新训练可用 `--depth-noise` 启用深度图像噪声，配置记录为 `depth_noise`。续训、播放和评估沿用 checkpoint 中记录的噪声设置。
+
 ## 播放
 
 ```bash

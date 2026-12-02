@@ -14,7 +14,7 @@ from src.perception.depth_camera import (
 )
 from src.perception.depth_observation import DepthObservationEnv, DepthObservationEnvCfg
 from src.perception.instinct_direct_depth import (
-  DirectDepthConfig, DirectDepthRuntime, raycast_ranges_to_image_plane,
+  DEPTH_NOISE_PROFILE, DirectDepthConfig, DirectDepthRuntime, apply_depth_noise, raycast_ranges_to_image_plane,
 )
 from src.tasks.extreme_parkour.config import gap_teacher_env_cfg
 from src.terrains.extreme_parkour_gap import LEVELS, parkour_gap_terrain_cfg
@@ -56,11 +56,14 @@ class ParkourDepthConfig(DirectDepthConfig):
       raise ValueError("Parkour depth requires 60x106 rays and the official crop.")
     if self.observation_shape != IMAGE_SHAPE or self.history_length != 2:
       raise ValueError("Parkour depth requires one 58x87 output and a two-frame ring.")
-    if (self.min_distance, self.max_distance) != (0.0, 2.0) or self.noise_profile != "none":
-      raise ValueError("Parkour depth requires the official 0–2 m profile with zero noise.")
+    if (self.min_distance, self.max_distance) != (0.0, 2.0):
+      raise ValueError("Parkour depth requires the 0–2 m range.")
+    if self.noise_profile not in ("none", DEPTH_NOISE_PROFILE):
+      raise ValueError(f"Unknown Parkour depth noise profile: {self.noise_profile}")
 
 
 DEFAULT_DEPTH_CFG = ParkourDepthConfig()
+NOISY_DEPTH_CFG = replace(DEFAULT_DEPTH_CFG, noise_profile=DEPTH_NOISE_PROFILE)
 ORIGINAL_DEPTH_CFG = replace(
   DEFAULT_DEPTH_CFG,
   angle_error_rpy_rad=(0.0, math.radians(5), 0.0),
@@ -77,9 +80,10 @@ class ParkourDepthRuntime(DirectDepthRuntime):
     if env_ids is not None:
       distances = distances[env_ids]
     metric = raycast_ranges_to_image_plane(distances, self.camera, invalid_to_max=True)
-    # The release clips the camera depths before bicubic resize and scales afterward.
-    crop = metric[:, None, :-2, 4:-4]
-    frame = F.interpolate(crop, size=IMAGE_SHAPE[1:], mode="bicubic", align_corners=False)[:, 0]
+    crop = metric[:, :-2, 4:-4]
+    if self.enable_noise:
+      crop = apply_depth_noise(crop).clamp(0, self.cfg.max_distance)
+    frame = F.interpolate(crop[:, None], size=IMAGE_SHAPE[1:], mode="bicubic", align_corners=False)[:, 0]
     frame = frame * 0.5 - 0.5
     if env_ids is None:
       self._processed_frame.copy_(frame)
@@ -117,7 +121,8 @@ class ParkourDepthEnv(DepthObservationEnv):
     ManagerBasedRlEnv.__init__(self, replace(cfg, scene=scene), device, **kwargs)
     self.depth_sensor = self.scene.sensors[camera.name]
     self.depth_runtime = ParkourDepthRuntime(
-      self.num_envs, device, depth, enable_noise=False, fixed_delay_frames=1,
+      self.num_envs, device, depth, enable_noise=cfg.depth_noise and depth.noise_profile == DEPTH_NOISE_PROFILE,
+      fixed_delay_frames=1,
     )
     self._depth_frame_info = _depth_frame_info(self)
     self.sim.forward()
@@ -194,5 +199,5 @@ def student_env_cfg(
   )
   return DepthObservationEnvCfg(
     **{entry.name: getattr(base, entry.name) for entry in fields(base)},
-    pb_depth=depth_cfg, depth_noise=False,
+    pb_depth=depth_cfg, depth_noise=depth_cfg.noise_profile == DEPTH_NOISE_PROFILE,
   )

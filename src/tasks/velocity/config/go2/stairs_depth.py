@@ -7,7 +7,7 @@ from mjlab.managers import ObservationGroupCfg, ObservationTermCfg
 from src.perception.depth_observation import DepthObservationEnvCfg, depth_image
 from src.perception.depth_camera import torso_from_optical_rotation
 from src.perception.instinct_direct_depth import (
-  DirectDepthConfig, MAXCROP_PROFILE, PROOF_CAMERA_PROFILE, depth_config_for_profile,
+  DEPTH_NOISE_PROFILE, DirectDepthConfig, MAXCROP_PROFILE, PROOF_CAMERA_PROFILE, depth_config_for_profile,
 )
 from .stairs import unitree_go2_stairs_env_cfg
 from .rl_cfg import unitree_go2_ppo_runner_cfg
@@ -17,7 +17,7 @@ def go2_depth_config():
   # Keep the previous float32 mount conversion, including its rounding.
   q = quat_from_matrix(torso_from_optical_rotation(30.0).float())[[1, 2, 3, 0]].tolist()
   cfg = depth_config_for_profile(MAXCROP_PROFILE, replace(
-    DirectDepthConfig(), noise_profile="rp1_pufo", mount_body="base_link", mount_pos=(.34, 0., .04),
+    DirectDepthConfig(), noise_profile=DEPTH_NOISE_PROFILE, mount_body="base_link", mount_pos=(.34, 0., .04),
     optical_quat_torso_xyzw=tuple(q), include_geom_groups=(0,), exclude_parent_body=True,
   ))
   # Keep the existing installation, noise, sampling interval and delay settings.

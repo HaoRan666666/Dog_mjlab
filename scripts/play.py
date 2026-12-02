@@ -47,7 +47,7 @@ class PlayConfig:
   show_depth_images: bool = False
   """Show full depth, processed crop and Actor history images in Viser."""
   depth_noise: bool = True
-  """Apply configured RP1 image noise when a depth camera is present."""
+  """Apply configured depth image noise when a depth camera is present."""
   no_terminations: bool = False
   """Disable all termination conditions when previewing a policy."""
   gamepad: bool = False

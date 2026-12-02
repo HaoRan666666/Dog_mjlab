@@ -1,6 +1,6 @@
 # PROOF 参考相机规格验证
 
-本次按用户指定的 [PROOF 参考规格](https://syw-robotics.github.io/proof-loco/) 调整分辨率、FOV、裁剪和历史帧，保留原有 RP1 噪声、0～2.5 m 归一化、相机安装随机化、奖励、地形及 RSL-RL PPO。不是对 PROOF 完整训练算法的复现。
+本次按用户指定的 [PROOF 参考规格](https://syw-robotics.github.io/proof-loco/) 调整分辨率、FOV、裁剪和历史帧，保留原有 深度噪声、0～2.5 m 归一化、相机安装随机化、奖励、地形及 RSL-RL PPO。不是对 PROOF 完整训练算法的复现。
 
 ## 输入与网络
 

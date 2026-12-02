@@ -9,7 +9,7 @@ from pathlib import Path
 import torch
 
 from src.parkour_student.checkpoint import checkpoint_depth_cfg, load_student, load_teacher, save_student
-from src.parkour_student.environment import DEFAULT_DEPTH_CFG, ParkourDepthEnv, student_env_cfg
+from src.parkour_student.environment import DEFAULT_DEPTH_CFG, NOISY_DEPTH_CFG, ParkourDepthEnv, student_env_cfg
 from src.parkour_student.policy import ParkourStudent
 from src.parkour_student.training import DistillationConfig, Distiller
 
@@ -28,6 +28,8 @@ def main():
   parser.add_argument("--save-interval", type=int, default=100)
   parser.add_argument("--log-dir", type=Path)
   parser.add_argument("--resume", type=Path)
+  parser.add_argument("--depth-noise", action=argparse.BooleanOptionalAction,
+                      help="Apply simulated depth noise. Resume inherits the checkpoint setting.")
   args = parser.parse_args()
   if min(args.num_envs, args.steps_per_env, args.columns, args.iterations, args.save_interval) < 1:
     parser.error("Environment, rollout, iteration and save counts must be positive.")
@@ -41,8 +43,12 @@ def main():
       parser.error("Resume requires the original Teacher and distillation configuration.")
     if args.iterations <= payload["iteration"]:
       parser.error("Target iteration must be greater than the checkpoint iteration.")
+    depth_cfg = checkpoint_depth_cfg(payload)
+    if args.depth_noise is not None and args.depth_noise != (depth_cfg == NOISY_DEPTH_CFG):
+      parser.error("Resume requires the checkpoint's depth noise setting.")
   else:
     student, payload = ParkourStudent.from_teacher(teacher), None
+    depth_cfg = NOISY_DEPTH_CFG if args.depth_noise else DEFAULT_DEPTH_CFG
 
   log_dir = args.log_dir or (
     Path("logs/rsl_rl/go2_extreme_parkour_gap_student") / datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
@@ -50,8 +56,9 @@ def main():
   log_dir.mkdir(parents=True, exist_ok=False)
   env_cfg = student_env_cfg(
     num_envs=cfg.num_envs, seed=cfg.seed, columns=cfg.columns, nconmax=cfg.nconmax,
-    depth_cfg=checkpoint_depth_cfg(payload) if payload else DEFAULT_DEPTH_CFG,
+    depth_cfg=depth_cfg,
   )
+  print(f"Depth noise: {depth_cfg.noise_profile}", flush=True)
   env = ParkourDepthEnv(env_cfg, args.device)
   try:
     distiller = Distiller(env, teacher, student, cfg)
