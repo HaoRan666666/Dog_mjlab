@@ -29,7 +29,7 @@ Dog-mjlab is a reinforcement learning research project for the **Unitree Go2** q
   </tr>
   <tr>
     <td align="center"><img src="assets/demos/gif/gap_student_l9_80cm.gif" alt="Visual Gap Student crossing six 80 cm gaps with the grayscale policy depth shown at upper right" width="420"><br>L9 · 80 cm gaps · 0.8 m/s forward command<br>6/6 gaps · 14.74 s · <a href="assets/demos/mp4/gap_student_l9_80cm.mp4">Full MP4</a></td>
-    <td align="center"><img src="assets/demos/gif/stones_student_l4_20cm.gif" alt="Visual Stones Student crosses ten stepping stones with its grayscale depth input shown at upper right" width="420"><br>L4 · 20 cm stones · 0.5 m/s forward command<br>10/10 stones · 6.84 s · <a href="assets/demos/mp4/stones_student_l4_20cm.mp4">Full MP4</a></td>
+    <td align="center"><img src="assets/demos/gif/stones_student_l4_20cm.gif" alt="Visual Stones Student crosses ten stepping stones with its noisy grayscale depth input shown at upper right" width="420"><br>L4 · 20 cm stones · 0.5 m/s forward command · RP1 PUFO depth noise<br>10/10 stones · 6.40 s · <a href="assets/demos/mp4/stones_student_l4_20cm.mp4">Full MP4</a></td>
   </tr>
 </table>
 
