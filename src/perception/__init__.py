@@ -1,4 +1,4 @@
-"""P-BFM depth sensing with MJLab policy observation integration."""
+"""Depth sensing and policy observations for MJLab."""
 
 from .environment import make_env
 

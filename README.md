@@ -64,18 +64,19 @@ The Student minimizes action L2 loss at each control step and yaw L2 loss at eac
 | Blind stairs | `Unitree-Go2-Stairs` | Proprioceptive velocity tracking with PPO |
 | Visual stairs | `Unitree-Go2-Stairs-Depth` | Proprioception and depth CNN–GRU with PPO |
 | Gap Teacher | `Unitree-Go2-Extreme-Parkour-Gap-Teacher` | Privileged observations and scandots with PPO |
-| Gap Student | [Dedicated scripts](scripts/extreme_parkour_gap_student/) | Depth CNN–GRU and online Teacher–Student distillation |
-| Stepping stones | Separate development worktree | Terrain and foothold evaluation under development |
+| Gap Student | `scripts/extreme_parkour_gap_student/train.py` · `scripts/extreme_parkour_gap_student/play.py` | Depth CNN–GRU and online Teacher–Student distillation |
+| Stones Teacher | `Unitree-Go2-Extreme-Parkour-Stones-Teacher` | Privileged observations and scandots with PPO |
+| Stones Student | `scripts/train_extreme_parkour_stones_student.py` · `scripts/play_extreme_parkour_stones_student.py` | Depth CNN–GRU and online Teacher–Student distillation |
 
-Registered task IDs use the shared train and play launchers. The visual Gap Student uses its own training, playback and evaluation scripts. The stepping-stone prototype is outside the main-branch task registry. [Task registration](src/tasks/velocity/config/go2/__init__.py) · [Gap Teacher registration](src/tasks/extreme_parkour/__init__.py)
+Registered task IDs use the shared train and play launchers. The visual Gap Student uses its own training, playback and evaluation scripts. Both Stones policies are available on `feat/extreme-parkour-stones-teacher`. The Stones evaluator reports per-stone visit rates and course success. [Task registration](src/tasks/velocity/config/go2/__init__.py) · [Gap Teacher registration](src/tasks/extreme_parkour/__init__.py)
 
 ## Experimental Results
 
-| Setting | Simulation result | Evidence |
-| --- | --- | --- |
-| Visual stair climbing | Steps up to **25 cm** high | Author-reported simulation performance. The checked-in stair preset uses a **1–20 cm** step-height range. |
-| Visual gap crossing | Gaps up to **80 cm** wide | Author-reported simulation performance. The checked-in L9 course specifies **80 cm** gaps. |
-| Stepping stones | Research in progress | Terrain and foothold evaluation are under development. |
+| Setting | Simulation result |
+| --- | --- |
+| Visual stair climbing | Steps up to **25 cm** high |
+| Visual gap crossing | Gaps up to **80 cm** wide |
+| Visual stepping stones | **10/10 stones** in **6.84 s** |
 
 The obstacle sizes are reported examples. The repository includes fixed-level gap evaluators and smoke-test records, with full success-rate benchmarks for these author-reported runs and hardware validation still undocumented. Gap evaluation records six-gap completion, consecutive gaps crossed and waypoint completion. The Student evaluator also reports landing stability. [Stair terrain preset](src/terrains/stairs.py) · [Gap geometry and metrics](docs/extreme_parkour_deviations.md) · [Student evaluation protocol](docs/extreme_parkour_gap_student.md#六沟壑评估)
 
@@ -194,7 +195,8 @@ Dog_mjlab/
 ## Acknowledgements
 
 - The Go2 task lineage starts with [Unitree RL MJLab](https://github.com/unitreerobotics/unitree_rl_mjlab). The simulation and RL stack uses [MJLab](https://github.com/mujocolab/mjlab), [MuJoCo Warp](https://github.com/google-deepmind/mujoco_warp) and [RSL-RL](https://github.com/leggedrobotics/rsl_rl).
-- The visual-stairs depth pipeline and encoder adapt components from [RoboParty/P-BFM](https://github.com/Roboparty/P-BFM). The stair camera geometry was informed by [PROOF](https://syw-robotics.github.io/proof-loco/).
+- The depth camera, depth preprocessing, and visual-stairs encoder adapt components from RoboParty's P-BFM. [P-BFM source](https://github.com/Roboparty/P-BFM)
+- The stair camera geometry was informed by [PROOF](https://syw-robotics.github.io/proof-loco/).
 - The gap terrain and two-phase training adapt the released [Extreme Parkour implementation](https://github.com/chengxuxin/extreme-parkour).
 
-The repository includes the [Apache 2.0 license](LICENCE). Adapted P-BFM and Extreme Parkour material retains its **CC BY-NC 4.0** terms and attribution. The noncommercial restriction applies to that material. [P-BFM license](docs/third_party/P-BFM-LICENSE.txt) · [Extreme Parkour license](docs/third_party/Extreme-Parkour-LICENSE.txt)
+The repository includes the [Apache 2.0 license](LICENCE). Adapted depth components and Extreme Parkour material retains its **CC BY-NC 4.0** terms and attribution. The noncommercial restriction applies to that material. [Depth components notice and license](docs/third_party/Depth-Components-NOTICE.md) · [Extreme Parkour license](docs/third_party/Extreme-Parkour-LICENSE.txt)

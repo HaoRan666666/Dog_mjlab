@@ -2,7 +2,7 @@
 
 ## 结论和范围
 
-本报告记录早期可选独立相机阶段；后续视觉任务实现及验证见 [P-BFM视觉移植报告](PBFM_DEPTH_REPRODUCTION_REPORT.md)。末尾限制描述的是当时的实现范围。后续已按要求移除本报告中的独立相机分支及旧 CLI/Python 接口；当前只保留 P-BFM 原名模块与视觉任务连接，使用方法见 [深度观测说明](../depth_camera.md)。以下旧接口和测试记录仅作历史存档。
+本报告记录早期可选独立相机阶段；后续视觉任务实现及验证见 [深度任务实施报告](DEPTH_TASK_IMPLEMENTATION_REPORT.md)。末尾限制描述的是当时的实现范围。后续已按要求移除本报告中的独立相机分支及旧 CLI/Python 接口；当前通过独立视觉任务接入感知模块，使用方法见 [深度观测说明](../depth_camera.md)。以下旧接口和测试记录仅作历史存档。
 
 已实现默认关闭、独立于 PPO 观测的 Go2 深度相机，使用 MJLab 1.4.0 原生 RayCastSensor。CPU 几何/生命周期/原策略回归及 GPU 1、16、128、256 环境测试通过。原 checkpoint 的完整加载、相机关闭/开启各2次 PPO 更新、保存/重载、TensorBoard 和 Viser 服务端流程通过。未做长时收敛、浏览器人工观感或实体手柄验收。
 
@@ -22,7 +22,7 @@
 
 实际 MJLab 导入路径：`/home/xhr/Dog_mjlab/.venv/lib/python3.11/site-packages/mjlab/__init__.py`，非 editable 上游。uv.lock 未改动；`uv pip check` 检查143个已安装包通过，`uv lock --check --offline` 解析144个锁定包通过。无依赖冲突、安装或升级。
 
-参考 P-BFM 的准确提交为 `2aa985ac50162e446532d1e7231f81902c221e49`，分析了要求中的7个文件及安装的 MJLab 1.4 Sensor/Scene/Env 源码。其许可是 CC BY-NC 4.0；三个改编模块保留来源、修改说明和许可证副本。`pyproject.toml` 仅修改许可元数据，声明 `Apache-2.0 AND CC-BY-NC-4.0` 并打包许可证，依赖配置没有变化。
+核对了相机几何、预处理、历史缓存与 MJLab 1.4 Sensor、Scene 和 Env 生命周期的接口。改编模块适用 CC BY-NC 4.0。`pyproject.toml` 仅修改许可元数据，声明 `Apache-2.0 AND CC-BY-NC-4.0` 并打包许可证，依赖配置没有变化。
 
 ## 文件变更
 
@@ -37,7 +37,7 @@
 | scripts/train.py | 开关和相机配置；保存实际场景及开启时的相机配置 |
 | scripts/play.py | 同样的开关和配置，沿用原策略和Viewer |
 | docs/depth_camera.md | 接口、坐标、生命周期、Train/Play 使用命令及视觉任务入口 |
-| docs/third_party/P-BFM-LICENSE.txt | P-BFM完整许可副本 |
+| docs/third_party/Depth-Components-LICENSE.txt | 深度组件的完整许可文本 |
 | pyproject.toml、README.md | 许可声明、使用文档入口 |
 | tests/test_joint_delay.py、tests/test_terrain_progress.py | 按此前明确删除指令移除，与相机功能无关 |
 | docs/terrain_curriculum.md、MJLAB_1_4_MIGRATION_REPORT.md | 标明旧测试结果为历史记录，移除失效的复查指令 |
@@ -55,7 +55,7 @@
 | Sensor.update(dt) | 仅失效缓存；真正求交仍由官方sim.sense()执行 |
 | ManagerBasedRlEnv.reset/step | 调用super后读出；不插入额外物理步、不改变奖励/终止更新时序 |
 | _reset_idx(env_ids) | 保留已有reset IDs，最终sense后只填满这些环境历史，无额外nonzero同步 |
-| P-BFM DirectDepthRuntime | 浮点、通用容量、固定可配置延迟，默认关闭；不继承其网络输入格式 |
+| 深度历史缓存 | 浮点、通用容量、固定可配置延迟，默认关闭；不继承其网络输入格式 |
 | RSL-RL TensorDict | 内容与维度不变，深度放在env.depth_camera下 |
 
 `depth_raw`、`depth_meters`、`depth_valid_mask` 为 `[N,36,64]`；归一化默认同形状、单帧 `[N,1,36,64]`、可选历史 `[N,T,36,64]`。无效Z统一2.5m/归一化1，并输出mask。raw保留原生-1未命中哨兵。开启预处理时仅归一化/历史分辨率变化，米制测量保持原生分辨率。

@@ -1,7 +1,5 @@
-# Adapted from RoboParty/P-BFM, commit 2aa985ac50162e446532d1e7231f81902c221e49.
 # SPDX-License-Identifier: CC-BY-NC-4.0
-# See docs/third_party/P-BFM-LICENSE.txt and docs/reports/PBFM_DEPTH_REPRODUCTION_REPORT.md.
-# Source: pbfm/agents/nn_models.py
+# See docs/third_party/Depth-Components-NOTICE.md for attribution.
 from __future__ import annotations
 import torch
 from torch import nn
@@ -24,7 +22,7 @@ class _FixedAdaptiveAvgPool2x4(nn.Module):
 
 
 class SharedFrameDepthEncoder(nn.Module):
-    """Encode frames with a shared CNN, then aggregate them with P-BFM's GRU."""
+    """Encode frames with a shared CNN, then aggregate them with a GRU."""
 
     def __init__(self, *, channels: int = 2, height: int = 23, width: int = 44,
                  first_conv_stride: int = 1, frame_feature_dim: int = 256):

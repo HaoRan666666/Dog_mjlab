@@ -10,7 +10,7 @@ GPU 为 RTX 4070 Laptop 8 GiB；检查时已有用户训练占用 4284 MiB，总
 
 - 检查原生 ManagerBasedRlEnv、Scene、SensorContext、RayCastSensor 与 train/play、Go2 配置。官方 reset/step 已在最终状态上 forward/sense，update(dt) 只使 Sensor.data 缓存失效，不执行射线检测；禁止用 update 代替 sense。
 - RayCastSensor 的 distances 是米制沿射线距离，未命中为 -1；frame_quat_w 为 wxyz。原生针孔模板使用边缘采样、单 fovy、-Z，故新增像素中心、独立 fx/fy、+Z 光学模板，仍交给原生 RayCastSensor 执行。
-- 参考本地 P-BFM 提交 2aa985ac50162e446532d1e7231f81902c221e49 的 depth_camera、depth_preprocessing、instinct_direct_depth、envs/mjlab/config/core、depth_contract.json、TRAINING.md。借鉴光学坐标、有效权重降采样、reset 填满历史的方法；不接入其 RL 框架、37 帧 uint8 合约、裁剪或安装噪声。改编模块明确保留 CC BY-NC 4.0 来源声明及许可证副本。
+- 采用光学坐标和有效像素加权降采样，并在 reset 时用首帧填满历史。早期独立相机使用浮点历史和可配置延迟。 [深度组件署名与许可](../third_party/Depth-Components-NOTICE.md)
 
 ## 接入设计
 

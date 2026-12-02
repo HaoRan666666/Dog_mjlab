@@ -1,4 +1,4 @@
-"""P-BFM camera lifecycle and depth observation; training stays in native RSL PPO."""
+"""Depth camera lifecycle and observations for policy training."""
 
 from dataclasses import dataclass, replace
 

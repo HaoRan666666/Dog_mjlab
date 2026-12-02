@@ -1,13 +1,13 @@
 # Go2 深度观测
 
-`Unitree-Go2-Stairs-Depth` 自动启用深度相机，将深度历史经逐帧共享 CNN 和 P-BFM GRU 接入 Actor。Critic 保留原观测，训练继续使用 RSL-RL PPO。原 Flat、Rough、Stairs 任务继续使用无相机的原生环境。
+`Unitree-Go2-Stairs-Depth` 自动启用深度相机，将深度历史经逐帧共享 CNN 和 GRU 接入 Actor。Critic 保留原观测，训练继续使用 RSL-RL PPO。原 Flat、Rough、Stairs 任务继续使用无相机的原生环境。
 
 ## 代码组织
 
 | 文件 | 职责 |
 | --- | --- |
-| `src/perception/depth_camera.py` | 保留 P-BFM 原文件名及完整实现：内参、光学射线、安装随机化、传感器配置工厂 |
-| `src/perception/instinct_direct_depth.py` | P-BFM 深度转换、预处理和历史；复用深度噪声，增加当前帧缓存与部分 reset 支持 |
+| `src/perception/depth_camera.py` | 相机内参、光学射线、安装随机化和传感器配置 |
+| `src/perception/instinct_direct_depth.py` | 深度转换、噪声、预处理和历史帧缓存，支持部分环境 reset |
 | `src/perception/depth_observation.py` | MJLab 初始化、reset/step 后更新深度及输出观测 |
 | `src/perception/environment.py` | 为视觉任务选择适配环境，其余任务使用原生环境 |
 | `src/tasks/velocity/config/go2/stairs_depth.py` | Go2 相机安装参数、视觉任务及 PPO 配置 |
@@ -73,7 +73,7 @@ uv run python scripts/play.py Unitree-Go2-Stairs-Depth \
 
 在 `Depth scan → Show scan` 中开关显示；`Controls → Scene → Debug Viz → Enabled` 也须保持开启。默认启用显示调试，不必修改任务配置。`--show-depth-rays` 支持 Go2 任务和 Viser，原无视觉任务会自动附加仅用于查看的相机；`--viewer auto` 配合该开关会选择 Viser。
 
-实现位于 `src/playback/depth_scan.py`，读取P-BFM安装随机化后实际送入MuJoCo-Warp的世界射线，可视化只读取相机数据，不推进感知或修改PPO。检查时重点看橙色起点是否在机头、视野是否朝前下方、交点是否落在地面/台阶表面，以及绿色区域是否覆盖希望Actor看到的台阶。
+实现位于 `src/playback/depth_scan.py`，读取相机安装随机化后实际送入MuJoCo-Warp的世界射线，可视化只读取相机数据，不推进感知或修改PPO。检查时重点看橙色起点是否在机头、视野是否朝前下方、交点是否落在地面/台阶表面，以及绿色区域是否覆盖希望Actor看到的台阶。
 
 ## 图像与历史
 
@@ -88,7 +88,7 @@ uv run python scripts/play.py Unitree-Go2-Stairs-Depth \
 
 ## 深度图像噪声
 
-默认训练、播放和无视觉模型附加的观察相机都启用噪声。噪声实现来自 P-BFM 固定提交中的 `rp1_24dof.yaml` 配置，顺序与参数如下：
+默认训练、播放和无视觉模型附加的观察相机都启用噪声。噪声按下表顺序施加。
 
 | 顺序 | 操作 | 参数 |
 | --- | --- | --- |
@@ -113,6 +113,6 @@ Play 默认导出 TorchScript、ONNX 和 `depth_contract.json`。ONNX 输入为 
 
 ## 来源与许可
 
-两个感知模块来自 [RoboParty/P-BFM](https://github.com/Roboparty/P-BFM/tree/2aa985ac50162e446532d1e7231f81902c221e49)，固定提交 `2aa985ac50162e446532d1e7231f81902c221e49`。相机几何实现与深度噪声函数保持原样；深度处理模块增加了可独立选择的噪声配置、当前帧缓存和选择性 reset，避免显示或自动 reset 重复采样。许可为 **CC BY-NC 4.0**，见 [完整许可证](third_party/P-BFM-LICENSE.txt)。Go2 配置及 MJLab 环境连接在源文件外完成。
+深度处理支持独立配置噪声、缓存当前帧和重置指定环境。Go2 相机配置与 MJLab 环境接入分别位于任务配置和观测模块中。改编组件适用 **CC BY-NC 4.0**。 [深度组件署名与许可](third_party/Depth-Components-NOTICE.md)
 
-没有复制 RealSense 硬件采集、G1 状态同步或深度到地形网格的模块。共享 CNN 和 GRU 位于任务的 RL 目录。PPO 适配不等于完整复现 P-BFM 训练算法。具体差异和验证边界见 [视觉移植报告](reports/PBFM_DEPTH_REPRODUCTION_REPORT.md)。
+共享 CNN 和 GRU 位于任务的 RL 目录。早期视觉任务的实现和验证见 [深度任务实施报告](reports/DEPTH_TASK_IMPLEMENTATION_REPORT.md)。

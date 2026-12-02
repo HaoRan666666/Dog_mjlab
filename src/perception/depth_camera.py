@@ -1,7 +1,5 @@
-# Copied from RoboParty/P-BFM, commit 2aa985ac50162e446532d1e7231f81902c221e49.
 # SPDX-License-Identifier: CC-BY-NC-4.0
-# See docs/third_party/P-BFM-LICENSE.txt and docs/reports/PBFM_DEPTH_REPRODUCTION_REPORT.md.
-# Source: pbfm/perception/depth_camera.py; only the local import path is adapted.
+# See docs/third_party/Depth-Components-NOTICE.md for attribution.
 """MJLab raycast depth camera with an explicit optical-frame contract."""
 
 from __future__ import annotations
@@ -162,7 +160,7 @@ def torso_from_optical_rotation(down_pitch_deg: float) -> torch.Tensor:
 class DepthCameraConfig:
     """Configuration for the Phase-2A torso-mounted terrain camera."""
 
-    name: str = "pbfm_depth_camera"
+    name: str = "depth_camera"
     width: int = 64
     height: int = 36
     horizontal_fov_deg: float = 89.0

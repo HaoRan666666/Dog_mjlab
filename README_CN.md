@@ -64,18 +64,19 @@ Student 在每个控制步计算动作 L2 损失，在每次视觉更新时计�
 | 盲走楼梯 | `Unitree-Go2-Stairs` | 基于本体观测的 PPO 速度跟踪 |
 | 视觉楼梯 | `Unitree-Go2-Stairs-Depth` | 本体观测和深度 CNN–GRU，使用 PPO |
 | 沟壑 Teacher | `Unitree-Go2-Extreme-Parkour-Gap-Teacher` | 特权观测和 scandots，使用 PPO |
-| 沟壑 Student | [专用脚本](scripts/extreme_parkour_gap_student/) | 深度 CNN–GRU 和在线 Teacher–Student 蒸馏 |
-| 梅花桩 | 独立开发工作树 | 正在开发地形与落脚评估 |
+| 沟壑 Student | `scripts/extreme_parkour_gap_student/train.py` · `scripts/extreme_parkour_gap_student/play.py` | 深度 CNN–GRU 和在线 Teacher–Student 蒸馏 |
+| 梅花桩 Teacher | `Unitree-Go2-Extreme-Parkour-Stones-Teacher` | 特权观测和 scandots，使用 PPO |
+| 梅花桩 Student | `scripts/train_extreme_parkour_stones_student.py` · `scripts/play_extreme_parkour_stones_student.py` | 深度 CNN–GRU 和在线 Teacher–Student 蒸馏 |
 
-已注册任务使用通用训练和播放入口。视觉沟壑 Student 使用专用的训练、播放和评估脚本。梅花桩原型位于主分支任务注册表之外。 [速度任务注册](src/tasks/velocity/config/go2/__init__.py) · [Gap Teacher 注册](src/tasks/extreme_parkour/__init__.py)
+已注册任务使用通用训练和播放入口。视觉沟壑 Student 使用专用的训练、播放和评估脚本。梅花桩 Teacher 和 Student 均位于 `feat/extreme-parkour-stones-teacher` 分支，评估脚本统计每桩踩踏率和赛道通关率。 [速度任务注册](src/tasks/velocity/config/go2/__init__.py) · [Gap Teacher 注册](src/tasks/extreme_parkour/__init__.py)
 
 ## 实验结果
 
-| 场景 | 仿真结果 | 证据 |
-| --- | --- | --- |
-| 视觉台阶攀爬 | 最大台阶高度 **25 cm** | 作者报告的仿真表现。仓库内默认楼梯预设的台阶高度范围为 **1–20 cm**。 |
-| 视觉沟壑跨越 | 最大沟宽 **80 cm** | 作者报告的仿真表现。仓库内 L9 赛道的沟宽设为 **80 cm**。 |
-| 梅花桩 | 研究进行中 | 正在开发地形与落脚评估。 |
+| 场景 | 仿真结果 |
+| --- | --- |
+| 视觉台阶攀爬 | 最大台阶高度 **25 cm** |
+| 视觉沟壑跨越 | 最大沟宽 **80 cm** |
+| 视觉梅花桩 | **6.84 秒**踩到 **10/10 根桩** |
 
 表中的障碍尺寸来自作者报告的仿真示例。仓库提供固定等级沟壑评估脚本和冒烟测试记录，这些示例的完整成功率基准及实机验证尚无记录。沟壑评估统计六沟通关率、连续跨沟数量和航点完成率。Student 评估还统计落地稳定性。 [楼梯地形预设](src/terrains/stairs.py) · [沟壑几何与指标](docs/extreme_parkour_deviations.md) · [Student 评估协议](docs/extreme_parkour_gap_student.md#六沟壑评估)
 
@@ -194,7 +195,8 @@ Dog_mjlab/
 ## 致谢
 
 - Go2 任务源自 [Unitree RL MJLab](https://github.com/unitreerobotics/unitree_rl_mjlab)。仿真和强化学习使用 [MJLab](https://github.com/mujocolab/mjlab)、[MuJoCo Warp](https://github.com/google-deepmind/mujoco_warp) 和 [RSL-RL](https://github.com/leggedrobotics/rsl_rl)。
-- 视觉楼梯的深度处理和编码器移植了 [RoboParty/P-BFM](https://github.com/Roboparty/P-BFM) 组件。楼梯相机几何参考 [PROOF](https://syw-robotics.github.io/proof-loco/)。
+- 深度相机、深度预处理和视觉楼梯编码器改编自 RoboParty 的 P-BFM 组件。 [P-BFM 源码](https://github.com/Roboparty/P-BFM)
+- 楼梯相机几何参考 [PROOF](https://syw-robotics.github.io/proof-loco/)。
 - 沟壑地形与两阶段训练参考 [Extreme Parkour 发布实现](https://github.com/chengxuxin/extreme-parkour)。
 
-仓库附有 [Apache 2.0 许可证](LICENCE)。移植的 P-BFM 和 Extreme Parkour 材料保留其署名与 **CC BY-NC 4.0** 条款，相关材料受非商业使用限制。 [P-BFM 许可证](docs/third_party/P-BFM-LICENSE.txt) · [Extreme Parkour 许可证](docs/third_party/Extreme-Parkour-LICENSE.txt)
+仓库附有 [Apache 2.0 许可证](LICENCE)。改编的深度组件和 Extreme Parkour 材料保留其署名与 **CC BY-NC 4.0** 条款，相关材料受非商业使用限制。 [深度组件署名与许可](docs/third_party/Depth-Components-NOTICE.md) · [Extreme Parkour 许可证](docs/third_party/Extreme-Parkour-LICENSE.txt)

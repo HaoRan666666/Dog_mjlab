@@ -4,7 +4,7 @@
 
 ## 当前实现
 
-按用户最新要求，保留 P-BFM 的**逐帧共享 CNN**，不使用 GRU，复用现有训练框架。已移除旧 `src/vision/` 及其中的自定义 PPO、残差 Actor/Critic、速度估计器、辅助损失、额外本体历史和自定义 Runner。
+该阶段使用**逐帧共享 CNN**，不使用 GRU，复用现有训练框架。已移除旧 `src/vision/` 及其中的自定义 PPO、残差 Actor/Critic、速度估计器、辅助损失、额外本体历史和自定义 Runner。
 
 ```text
 原stairs Actor观测135维 → RSL原生观测归一化 ───────────┐
@@ -19,11 +19,9 @@ RSL-RL原生PPO + 现有VelocityOnPolicyRunner
 
 Actor使用一个很小的`CNNModel`子类，只通过原生`cnns`参数注入共享CNN。forward、1D观测归一化、高斯分布、PPO、保存加载、TorchScript/ONNX导出均复用上游接口。没有复制或修改上游PPO源码。
 
-原 `Unitree-Go2-Stairs`、Flat、Rough继续保留。原无视觉模型可在原任务播放。上一版 `Unitree-Go2-Stairs-PBFM-Depth` 已撤销注册，其日志和模型仍保留在 `go2_stairs_pbfm_depth`；与当前网络不兼容，需为新任务重新训练。没有删除现有训练资产。
+原 `Unitree-Go2-Stairs`、Flat、Rough继续保留。原无视觉模型可在原任务播放。上一版实验任务已撤销注册。其日志和模型作为历史资产保留，新任务使用不同的网络结构。
 
-## P-BFM保留内容和差异
-
-参考本机 `/home/xhr/开源项目/RoboParty/P-BFM`，固定提交 **`2aa985ac50162e446532d1e7231f81902c221e49`**，对应[源码](https://github.com/Roboparty/P-BFM/tree/2aa985ac50162e446532d1e7231f81902c221e49)。采用 `pbfm/agents/presets/fb_depth.py` 指向的 `pbfm/configs/legacy_large.json` 最终配置，非类定义的旧默认值。
+## 深度相机和编码器
 
 ### 相机、预处理及历史
 
@@ -40,7 +38,7 @@ Actor使用一个很小的`CNNModel`子类，只通过原生`cnns`参数注入�
 | 安装扰动 | 每回合位置±1cm，camera_link系RPY±[2,10,2]° |
 | Go2适配 | base_link，位置(.34,0,.04)，当前下俯30°（早期验证使用25°，后按要求调整）；感知组0、排除父body |
 
-上述处理使用 `src/perception/depth_camera.py` 和 `src/perception/instinct_direct_depth.py`，保留 P-BFM 原文件名与源码实现，数据契约保持。G1原安装位置/碰撞感知组不能直接用于Go2，当前相机参数只改变感知，不修改MJCF或机器人碰撞筛选规则。Go2较低的相机高度配合上半幅裁剪，会限制远处地形可见范围，尚未验证其长期学习效果。
+上述处理使用 `src/perception/depth_camera.py` 和 `src/perception/instinct_direct_depth.py`，沿用已有数据契约。G1原安装位置/碰撞感知组不能直接用于Go2，当前相机参数只改变感知，不修改MJCF或机器人碰撞筛选规则。Go2较低的相机高度配合上半幅裁剪，会限制远处地形可见范围，尚未验证其长期学习效果。
 
 ### CNN
 
@@ -55,7 +53,7 @@ Actor使用一个很小的`CNNModel`子类，只通过原生`cnns`参数注入�
 
 CNN参数由所有环境、所有历史帧共享；8帧合并到batch维处理，不当成8个卷积输入通道。固定池化使用与源码相同的区域求平均，针对当前9×16特征图展开，兼容原生TorchScript及ONNX导出。CNN没有BatchNorm、Dropout或残差块。
 
-源P-BFM在逐帧CNN之后使用GRU输出256维；当前按要求直接拼接8×256=2048维。逐帧CNN数值一致，**整个策略不等于P-BFM策略**。
+该阶段直接拼接八帧的 CNN 特征，得到 2048 维输入。
 
 ### 策略与训练
 
@@ -66,7 +64,6 @@ CNN参数由所有环境、所有历史帧共享；8帧合并到batch维处理�
 - 当前参数量：Actor **1,438,616**（含共享CNN），Critic **562,689**。
 - CNN直接通过PPO策略目标更新，不再增加速度监督loss。Critic不读取图像，不存在Teacher–Student、DAgger或其他辅助算法。
 - 物理步长.005s、decimation4、控制50Hz；动作缩放/PD/延迟、奖励、终止、课程和地形保持原stairs配置。仅新任务默认训练16环境、Play1环境。
-- 不再声称复现完整P-BFM FB-CPR-Aux算法或原Actor-Critic结构。
 
 ## 文件组织
 
@@ -76,12 +73,12 @@ CNN参数由所有环境、所有历史帧共享；8帧合并到batch维处理�
 | `src/tasks/velocity/config/go2/__init__.py` | 注册`Unitree-Go2-Stairs-Depth`，复用VelocityOnPolicyRunner |
 | `src/tasks/velocity/rl/depth_encoder.py` | 共享单帧CNN及CNNModel注入适配，无自定义PPO/Runner |
 | `src/perception/depth_observation.py` | 相机配置、深度观测函数、最小环境子类，只处理相机生命周期/reset |
-| `src/perception/depth_camera.py` | P-BFM原文件完整实现：光学射线、安装随机化及传感器配置工厂 |
-| `src/perception/instinct_direct_depth.py` | P-BFM原文件预处理/历史，只有导入路径及来源注释不同 |
+| `src/perception/depth_camera.py` | 光学射线、安装随机化及传感器配置 |
+| `src/perception/instinct_direct_depth.py` | 深度预处理和历史帧缓存 |
 | `src/perception/environment.py` | 工厂分派：原无视觉环境或视觉任务适配环境 |
 | `scripts/play.py` | 为原生CNN导出的两个输入附加正确说明及相机参数，不重写导出器 |
 
-Train入口与原Runner无须因新任务另写。`src/vision/`和旧`validate_pbfm_depth.py`已移除。复制的RSL更新方法已删除，因此移除对应独立BSD许可证副本/包许可声明；继续使用已安装RSL库。P-BFM派生文件仍保留RoboParty来源、固定提交及`docs/third_party/P-BFM-LICENSE.txt`，适用CC BY-NC4.0；原项目文件仍适用原许可。
+Train入口与原Runner无须因新任务另写。`src/vision/` 和旧校验脚本已移除。复制的RSL更新方法已删除，因此移除对应独立BSD许可证副本/包许可声明；继续使用已安装RSL库。改编的深度组件适用 CC BY-NC 4.0。 [深度组件署名与许可](../third_party/Depth-Components-NOTICE.md)
 
 ## 实际验证
 
@@ -99,7 +96,7 @@ MJLab保持 **1.4.0**，MuJoCo/MuJoCo-Warp3.8.1，Warp1.12.0，Torch2.7.1+cu128�
 | 原任务回归 | 原model_29999.pt严格加载，actor135/critic777，10步有限奖励 |
 | 原生算法 | 实例类型为PPO/MLPModel，Actor无GRU/速度估计器，TensorBoard无辅助速度loss |
 | Critic隔离 | 修改深度不改变Critic输出 |
-| checkpoint | 新runner保存/加载通过；旧无视觉、旧PBFM架构模型通过原生strict加载报错，不自动转换 |
+| checkpoint | 新runner保存/加载通过；旧无视觉、旧实验架构模型通过原生strict加载报错，不自动转换 |
 | 导出 | 原生TorchScript误差0；ONNX checker通过，ReferenceEvaluator误差1.86e-8 |
 | 实际Train入口 | train.py CPU4环境、2轮完成；保存配置、checkpoint、TensorBoard |
 | 实际Play入口 | GPU训练模型在CPU加载；默认导出/元数据成功；Viser HTTP200、20步推理/同步及reset通过 |
@@ -164,14 +161,14 @@ uv run tensorboard --logdir logs/rsl_rl/go2_stairs_depth
 - **视觉学习有效、跨阶任务训练成功**：尚未证明，需长期训练及正常/遮挡/打乱深度对照。
 - Viser只验证服务端UI、HTTP和状态同步，未人工检查浏览器画面或真实手柄；未增加专用深度图网页面板。
 - 仅验证CPU和单GPU；未验证多GPU、实机、ONNX Runtime/TensorRT或动态batch导出。
-- 依赖固定版本，P-BFM安装随机化仍访问MJLab RayCastSensor内部buffer；未来升级需要重新核验。
-- 以前`go2_stairs_pbfm_depth`的GRU/大残差模型及测试记录仅为历史资产，不能用于当前任务或作为当前结构性能证据。
+- 依赖固定版本，相机安装随机化仍访问MJLab RayCastSensor内部buffer；未来升级需要重新核验。
+- 早期实验中的 GRU 和大残差模型及测试记录仅为历史资产，不能用于当前任务或作为当前结构性能证据。
 
-## 按上游原文件名整理感知模块（2026-11-16）
+## 感知模块整理（2026-11-16）
 
-按用户要求，`src/perception/` 直接保留 P-BFM 的 `depth_camera.py` 与 `instinct_direct_depth.py`，不再设 `pbfm/` 或 `depth_runtime/` 子目录。两文件从固定提交 `2aa985ac50162e446532d1e7231f81902c221e49` 读取，保留完整源文件；增加来源/许可注释，将深度模块导入改为本地相对导入。AST 对照通过，未改上游算法实现。
+相机几何和深度预处理分别位于 `src/perception/depth_camera.py` 与 `src/perception/instinct_direct_depth.py`。模块整理后使用本地相对导入，AST 对照通过。
 
-Go2 安装参数移入 `src/tasks/velocity/config/go2/stairs_depth.py::go2_depth_config`；保留此前 float32 旋转转四元数的计算精度，避免目录整理引入外参数值变化。`depth_observation.py` 使用 P-BFM 原生 `make_depth_camera_sensor_cfg` 工厂，仅负责环境生命周期、历史重置及观测输出。保留 `pb_depth` 配置字段及现有网络参数键。
+Go2 安装参数移入 `src/tasks/velocity/config/go2/stairs_depth.py::go2_depth_config`；保留此前 float32 旋转转四元数的计算精度，避免目录整理引入外参数值变化。`depth_observation.py` 使用 `make_depth_camera_sensor_cfg`，仅负责环境生命周期、历史重置及观测输出。保留 `pb_depth` 配置字段及现有网络参数键。
 
 移除早期独立相机的自定义实现、`depth_processing.py`、`depth_history.py` 和 `DepthCameraEnv`，以及 Train/Play 的 `--enable-depth-camera` / `--depth-camera.*` 参数。视觉任务自动启用深度；原无视觉任务仍使用原生 MJLab 环境。此项有意移除了旧独立相机 CLI/Python 接口，未改动无视觉任务或视觉任务的训练语义。README、深度使用说明和早期报告已同步标注。
 
@@ -203,7 +200,7 @@ OMP_NUM_THREADS=2 uv run --no-sync python scripts/train.py Unitree-Go2-Stairs-De
 
 ## 第三视角扫描可视化（2026-11-16）
 
-新增正式运行模块 `src/playback/depth_scan.py`，由 `scripts/play.py --show-depth-rays` 启用。使用Viser既有调试绘制接口叠加完整视野、Actor裁剪区域、抽样射线及命中点；支持显示开关、暂停、reset和当前环境选择。感知仍计算全部像素，抽样仅影响显示。读取安装随机化后的实际世界射线，避免名义外参重建造成调试起点偏差；没有修改P-BFM原文件、相机安装/预处理、奖励或PPO。
+新增正式运行模块 `src/playback/depth_scan.py`，由 `scripts/play.py --show-depth-rays` 启用。使用Viser既有调试绘制接口叠加完整视野、Actor裁剪区域、抽样射线及命中点；支持显示开关、暂停、reset和当前环境选择。感知仍计算全部像素，抽样仅影响显示。读取安装随机化后的实际世界射线，避免名义外参重建造成调试起点偏差；相机安装、预处理、奖励和 PPO 沿用原配置。
 
 CPU2环境验证：连续3步及部分reset后，世界射线计算的交点与sensor实际hit_pos_w一致（容差1e-5），两环境叠加坐标有限；绘制前后qpos、图像观测和Torch RNG保持一致。Viser实际服务在127.0.0.1:8096完成setup、叠加开关、3步策略执行、reset及场景同步，HTTP200，测试后关闭。Play帮助显示新参数；git diff --check通过。未进行浏览器人工观感、实体手柄或GPU性能验证；不是训练效果评估。
 

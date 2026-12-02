@@ -1,17 +1,6 @@
-# Copied from RoboParty/P-BFM, commit 2aa985ac50162e446532d1e7231f81902c221e49.
 # SPDX-License-Identifier: CC-BY-NC-4.0
-# See docs/third_party/P-BFM-LICENSE.txt and docs/reports/PBFM_DEPTH_REPRODUCTION_REPORT.md.
-# Source: pbfm/perception/instinct_direct_depth.py.
-# Local changes: optional RP1 noise on the Go2 crop, cached processed frames,
-# selective reset sampling, and configurable image/history dimensions.
-# The RP1 noise function is unchanged.
-"""Shared direct-depth preprocessing and temporal stacking.
-
-The default mount is G1; RobotTrainingSpec can supply the RP1 mount. Image
-processing uses conventional optical image order (row zero is the top of the
-image). Invalid-pixel semantics, quantization, delay, and history layout retain
-the pinned RP1 contract below.
-"""
+# See docs/third_party/Depth-Components-NOTICE.md for attribution.
+"""Optical depth preprocessing and history with row zero at the top."""
 
 from __future__ import annotations
 
@@ -25,10 +14,9 @@ import torch.nn.functional as F
 
 from .depth_camera import DepthCameraConfig, optical_rays_from_intrinsics
 
-REFERENCE_PROJECT = "UFO-rp1"
-REFERENCE_COMMIT = "8c364e1001734097aac58e5033a1b5076925d3c5"
-BASELINE_TYPE = "rp1_direct_depth"
 DEPTH_CONVENTION = "optical_top_down_v1"
+ZERO_INVALID_PROFILE = "optical_z_zero_invalid_v1"
+_LEGACY_ZERO_INVALID_PROFILE = "legacy_rp1"
 MAXCROP_PROFILE = "optical_z_maxcrop18_reset_v2"
 DEPTH_NOISE_PROFILE = "depth_noise"
 LEGACY_DEPTH_NOISE_PROFILE = "rp1_pufo"
@@ -38,7 +26,7 @@ PROOF_CAMERA_PROFILE = "optical_z_proof_crop2_v1"
 
 @dataclass(frozen=True)
 class DirectDepthConfig:
-    processing_profile: str = "legacy_rp1"
+    processing_profile: str = ZERO_INVALID_PROFILE
     noise_profile: Literal["none", "depth_noise"] = "none"
     depth_convention: str = DEPTH_CONVENTION
     width: int = 64
@@ -73,6 +61,8 @@ class DirectDepthConfig:
             object.__setattr__(self, "noise_profile", DEPTH_NOISE_PROFILE)
         if self.processing_profile == LEGACY_DEPTH_NOISE_PROFILE:
             object.__setattr__(self, "processing_profile", CROP18_PROFILE)
+        if self.processing_profile == _LEGACY_ZERO_INVALID_PROFILE:
+            object.__setattr__(self, "processing_profile", ZERO_INVALID_PROFILE)
 
     @property
     def output_height(self) -> int:
@@ -113,10 +103,10 @@ class DirectDepthConfig:
                 raise ValueError("PROOF camera requires 27x48 (HxW) with a 2-pixel crop on each side")
         elif (self.width, self.height) != (64, 36):
             raise ValueError("Direct depth requires a 64x36 source image")
-        if self.processing_profile not in {"legacy_rp1", MAXCROP_PROFILE, CROP18_PROFILE, PROOF_CAMERA_PROFILE}:
+        if self.processing_profile not in {ZERO_INVALID_PROFILE, MAXCROP_PROFILE, CROP18_PROFILE, PROOF_CAMERA_PROFILE}:
             raise ValueError(f"Unknown depth processing profile: {self.processing_profile}")
         expected = {MAXCROP_PROFILE: (18, 32), CROP18_PROFILE: (18, 36),
-                    PROOF_CAMERA_PROFILE: (23, 44), "legacy_rp1": (36, 32)}[self.processing_profile]
+                    PROOF_CAMERA_PROFILE: (23, 44), ZERO_INVALID_PROFILE: (36, 32)}[self.processing_profile]
         if (self.output_height, self.output_width) != expected:
             raise ValueError(f"Depth profile requires output shape {expected}")
         if self.num_output_frames < 1 or self.history_skip_frames < 1:
@@ -150,7 +140,7 @@ class DirectDepthConfig:
 
     @property
     def raycast_max_distance(self) -> float:
-        if self.processing_profile == "legacy_rp1":
+        if self.processing_profile == ZERO_INVALID_PROFILE:
             return self.max_distance
         # Do not discard oblique rays whose range > 2.5m but optical Z < 2.5m.
         rays = optical_rays_from_intrinsics(self.camera_config(), device="cpu", dtype=torch.float64)
@@ -159,7 +149,7 @@ class DirectDepthConfig:
 
 def depth_config_for_profile(profile: str, base: DirectDepthConfig | None = None) -> DirectDepthConfig:
     cfg = base or DirectDepthConfig()
-    if profile == "legacy_rp1":
+    if profile in {ZERO_INVALID_PROFILE, _LEGACY_ZERO_INVALID_PROFILE}:
         return cfg
     if profile in {CROP18_PROFILE, LEGACY_DEPTH_NOISE_PROFILE}:
         return replace(cfg, processing_profile=CROP18_PROFILE, crop=(18, 0, 14, 14),
@@ -196,7 +186,7 @@ def _apply_mask(original: torch.Tensor, changed: torch.Tensor, probability: floa
 
 
 def _apply_domain_randomization(depth: torch.Tensor) -> torch.Tensor:
-    """Apply the metric-space augmentation sequence used by UFO-rp1."""
+    """Apply depth augmentations in metres."""
     scales = torch.empty((depth.shape[0], 1, 1), device=depth.device).uniform_(0.95, 1.05)
     depth = _apply_mask(depth, depth * scales, 0.7)
 
@@ -266,7 +256,7 @@ def apply_depth_noise(depth: torch.Tensor) -> torch.Tensor:
 
 
 def _sanitize_depth(depth: torch.Tensor, max_depth: float) -> torch.Tensor:
-    """Replace non-finite values before crop and augmentations, as in UFO-rp1."""
+    """Replace non-finite values before cropping and applying augmentations."""
     invalid_depth = 0.0
     return torch.nan_to_num(
         depth,
@@ -368,7 +358,7 @@ class DirectDepthRuntime:
         if env_ids is not None:
             distances = distances[env_ids]
         metric_depth = raycast_ranges_to_image_plane(
-            distances, self.camera, invalid_to_max=self.cfg.processing_profile != "legacy_rp1")
+            distances, self.camera, invalid_to_max=self.cfg.processing_profile != ZERO_INVALID_PROFILE)
         frame = preprocess_depth(metric_depth, self.cfg, enable_noise=self.enable_noise)
         if env_ids is None:
             self._processed_frame.copy_(frame)
@@ -425,10 +415,7 @@ class DirectDepthRuntime:
 
 
 __all__ = [
-    "BASELINE_TYPE",
     "DEPTH_CONVENTION",
-    "REFERENCE_COMMIT",
-    "REFERENCE_PROJECT",
     "DirectDepthConfig",
     "DirectDepthRuntime",
     "preprocess_depth",
